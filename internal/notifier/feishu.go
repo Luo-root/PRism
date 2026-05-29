@@ -106,7 +106,9 @@ func (n *FeishuNotifier) sendMessage(wh config.FeishuWebhookConfig, message stri
 func generateSign(timestamp string, secret string) string {
 	stringToSign := timestamp + "\n" + secret
 
-	mac := hmac.New(sha256.New, []byte(stringToSign))
+	// 正确：secret 作为密钥，stringToSign 作为消息
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(stringToSign))
 	signature := mac.Sum(nil)
 
 	return base64.StdEncoding.EncodeToString(signature)
