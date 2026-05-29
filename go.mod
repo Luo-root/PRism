@@ -1,4 +1,4 @@
-module PRism
+module github.com/luo-root/prism
 
 go 1.26.3
 
