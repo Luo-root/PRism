@@ -195,3 +195,34 @@ func formatTimestamp(raw string) string {
 	return raw[:4] + "-" + raw[4:6] + "-" + raw[6:8] + " " +
 		raw[9:11] + ":" + raw[11:13] + ":" + raw[13:15]
 }
+
+// FindReportURL 查找指定仓库和 PR 编号的最新报告，返回可访问的 URL 路径
+// 找不到时返回空字符串
+func (h *ReportHandler) FindReportURL(owner, repo string, prNumber int) string {
+	reports := h.scanReports()
+	targetRepo := owner + "/" + repo
+	targetPR := fmt.Sprintf("%d", prNumber)
+
+	for _, r := range reports {
+		if r.RepoName == targetRepo && r.PRNumber == targetPR {
+			return r.ViewURL
+		}
+	}
+	return ""
+}
+
+// FindReportFullURL 同上，但返回完整的 http://host:port/reports/xxx.html 链接
+// hostPort 示例: "localhost:8080" 或 "prism.example.com"
+func (h *ReportHandler) FindReportFullURL(owner, repo string, prNumber int, hostPort, scheme string) string {
+	path := h.FindReportURL(owner, repo, prNumber)
+	if path == "" {
+		return ""
+	}
+	if scheme == "" {
+		scheme = "http"
+	}
+	if hostPort == "" {
+		return path
+	}
+	return fmt.Sprintf("%s://%s%s", scheme, hostPort, path)
+}
