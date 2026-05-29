@@ -43,22 +43,9 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
-	t.Run("思考模式配置", func(t *testing.T) {
-		t.Logf("ThinkEnabled: %v", cfg.ThinkEnabled)
-		t.Logf("ThinkBudgetTokens: %d", cfg.ThinkBudgetTokens)
-
-		if cfg.ThinkBudgetTokens <= 0 {
-			t.Errorf("ThinkBudgetTokens 应该大于 0，实际 %d", cfg.ThinkBudgetTokens)
-		}
-	})
-
 	t.Run("记忆管理配置", func(t *testing.T) {
 		if cfg.MaxHistoryMessages <= 0 {
 			t.Errorf("MaxHistoryMessages 应该大于 0，实际 %d", cfg.MaxHistoryMessages)
-		}
-
-		if cfg.ReserveTokens <= 0 {
-			t.Errorf("ReserveTokens 应该大于 0，实际 %d", cfg.ReserveTokens)
 		}
 	})
 

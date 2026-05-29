@@ -25,7 +25,7 @@ var (
 	initErr  error
 )
 
-func InitWorker(cfg config.Config) (*Worker, error) {
+func InitWorker(cfg *config.Config) (*Worker, error) {
 	initOnce.Do(func() {
 		tr := tools.NewToolRegistry()
 		tools.RegisterEnvTools(tr)
