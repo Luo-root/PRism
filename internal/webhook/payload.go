@@ -157,3 +157,18 @@ func ExtractPRKey(p *Payload) (*PRKey, error) {
 		URL:    p.PullRequest.HTMLURL,
 	}, nil
 }
+
+func (k *PRKey) ToPrompt() string {
+	var sb strings.Builder
+
+	sb.WriteString("## Pull Request 信息\n\n")
+	sb.WriteString(fmt.Sprintf("- **仓库**: %s/%s\n", k.Owner, k.Repo))
+	sb.WriteString(fmt.Sprintf("- **PR 编号**: #%d\n", k.Number))
+	sb.WriteString(fmt.Sprintf("- **PR 链接**: %s\n", k.URL))
+
+	return sb.String()
+}
+
+func (k *PRKey) ToCompactString() string {
+	return fmt.Sprintf("%s/%s#%d", k.Owner, k.Repo, k.Number)
+}

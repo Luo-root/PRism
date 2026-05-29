@@ -14,13 +14,18 @@ import (
 	"github.com/luo-root/prism/internal/store"
 )
 
+type Worker struct {
+	Agent       *agent.Agent
+	ReviewStore *store.ReviewStore
+}
+
 var (
-	workerInstance agent.AgentInterface
-	initOnce       sync.Once
-	initErr        error
+	worker   *Worker
+	initOnce sync.Once
+	initErr  error
 )
 
-func InitWorker(cfg config.Config) (agent.AgentInterface, error) {
+func InitWorker(cfg config.Config) (*Worker, error) {
 	initOnce.Do(func() {
 		tr := tools.NewToolRegistry()
 		tools.RegisterEnvTools(tr)
@@ -79,31 +84,42 @@ func InitWorker(cfg config.Config) (agent.AgentInterface, error) {
 			return
 		}
 
-		workerInstance = agent.NewAgent(
+		reviewStore, err := store.InitReviewStore(cfg.DBPath)
+		if err != nil {
+			initErr = fmt.Errorf("初始化 ReviewStore 失败: %w", err)
+			return
+		}
+
+		agent := agent.NewAgent(
 			chatModel,
 			tr,
 			agent.WithMaxToolRounds(cfg.MaxToolRounds),
 			agent.WithUsageTracker(agent.NewUsageTracker()),
 			agent.WithMemoryController(controller),
 		)
+
+		worker = &Worker{
+			Agent:       agent,
+			ReviewStore: reviewStore,
+		}
 	})
 
 	if initErr != nil {
 		return nil, initErr
 	}
 
-	return workerInstance, nil
+	return worker, nil
 }
 
-func GetWorker() (agent.AgentInterface, error) {
-	if workerInstance == nil {
+func GetWorker() (*Worker, error) {
+	if worker == nil {
 		return nil, fmt.Errorf("Worker 尚未初始化，请先调用 InitWorker")
 	}
-	return workerInstance, nil
+	return worker, nil
 }
 
 func ResetWorker() {
 	initOnce = sync.Once{}
-	workerInstance = nil
+	worker = nil
 	initErr = nil
 }
