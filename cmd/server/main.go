@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/luo-root/prism/internal/config"
 	"github.com/luo-root/prism/internal/handler"
+	"github.com/luo-root/prism/internal/notifier"
 	"github.com/luo-root/prism/internal/store"
 	"github.com/luo-root/prism/internal/webhook"
 	"github.com/luo-root/prism/internal/worker"
@@ -27,7 +29,7 @@ func main() {
 	reviewQueue := make(chan webhook.PRKey, 10)
 
 	// 启动后台审查工作协程（占位符，后续对接 Agent）
-	go startReviewWorker(ctx, reviewQueue)
+	go startReviewWorker(ctx, cfg, reviewQueue)
 
 	// 初始化处理器
 	webhookH := handler.NewWebhookHandler(cfg, reviewQueue)
@@ -48,7 +50,8 @@ func main() {
 }
 
 // startReviewWorker 从队列中消费 PR 审查任务
-func startReviewWorker(ctx context.Context, queue chan webhook.PRKey) {
+func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webhook.PRKey) {
+	feishuNotifier := notifier.NewFeishuNotifier(cfg)
 	for key := range queue {
 		log.Printf("[Worker] 正在处理 PR #%d 的审查任务 %s/%s (%s)",
 			key.Number, key.Owner, key.Repo, key.URL)
@@ -96,6 +99,8 @@ func startReviewWorker(ctx context.Context, queue chan webhook.PRKey) {
 		}
 
 		log.Printf("✓ PR #%d 审查完成，耗时 %.2f 秒", key.Number, duration)
-		// TODO: 步骤4 - 发送邮件通知
+
+		feishuNotifier.SendToAll(fmt.Sprintf("✅ PR #%d 审查完成\n仓库: %s/%s\n链接: %s\n耗时: %.2f秒",
+			key.Number, key.Owner, key.Repo, key.URL, duration))
 	}
 }

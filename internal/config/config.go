@@ -5,9 +5,16 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
+
+type FeishuWebhookConfig struct {
+	WebhookURL string // 飞书提供的 webhook URL
+	Secret     string // 签名密钥（可选）
+	Name       string // 自定义名称，用于标识
+}
 
 type Config struct {
 	Port                string
@@ -33,6 +40,8 @@ type Config struct {
 	SkillsPath string
 
 	MaxToolRounds int
+
+	FeishuWebhooks []FeishuWebhookConfig
 }
 
 func Load() *Config {
@@ -61,7 +70,35 @@ func Load() *Config {
 		SkillsPath: env("SKILLS_PATH", "./skills"),
 
 		MaxToolRounds: envInt("MAX_TOOL_ROUNDS", 50),
+
+		FeishuWebhooks: loadFeishuWebhooks(),
 	}
+}
+
+func loadFeishuWebhooks() []FeishuWebhookConfig {
+	var webhooks []FeishuWebhookConfig
+
+	feishuConfigs := os.Getenv("FEISHU_WEBHOOKS")
+	if feishuConfigs == "" {
+		return webhooks
+	}
+
+	pairs := strings.Split(feishuConfigs, ";")
+	for _, pair := range pairs {
+		parts := strings.SplitN(pair, "|", 3)
+		if len(parts) >= 2 {
+			config := FeishuWebhookConfig{
+				Name:       strings.TrimSpace(parts[0]),
+				WebhookURL: strings.TrimSpace(parts[1]),
+			}
+			if len(parts) == 3 {
+				config.Secret = strings.TrimSpace(parts[2])
+			}
+			webhooks = append(webhooks, config)
+		}
+	}
+
+	return webhooks
 }
 
 func loadEnvFile() {
