@@ -25,6 +25,11 @@ func main() {
 
 	cfg := config.Load()
 
+	_, err := worker.InitWorker(cfg)
+	if err != nil {
+		return
+	}
+
 	// 审查任务队列（带缓冲的通道）
 	reviewQueue := make(chan webhook.PRKey, 10)
 
