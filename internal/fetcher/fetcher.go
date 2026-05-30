@@ -122,13 +122,21 @@ func (f *Fetcher) Fetch(ctx context.Context, owner, repo string, number int) (*P
 
 	// 2. 文件变更 + diff
 	go func() {
-		err := f.fetchFiles(ctx, owner, repo, number, prCtx)
+		files, added, deleted, err := f.fetchFiles(ctx, owner, repo, number)
+		if err == nil {
+			prCtx.ChangedFiles = files
+			prCtx.TotalAdded = added
+			prCtx.TotalDeleted = deleted
+		}
 		errCh <- result{"files", err}
 	}()
 
 	// 3. 提交历史
 	go func() {
-		err := f.fetchCommits(ctx, owner, repo, number, prCtx)
+		commits, err := f.fetchCommits(ctx, owner, repo, number)
+		if err == nil {
+			prCtx.Commits = commits
+		}
 		errCh <- result{"commits", err}
 	}()
 
@@ -162,49 +170,56 @@ func (f *Fetcher) fetchPRMeta(ctx context.Context, owner, repo string, number in
 }
 
 // fetchFiles 拉取变更文件列表及每个文件的 diff patch
-func (f *Fetcher) fetchFiles(ctx context.Context, owner, repo string, number int, dst *PRContext) error {
+func (f *Fetcher) fetchFiles(ctx context.Context, owner, repo string, number int) ([]ChangedFile, int, int, error) {
 	// per_page=100 覆盖绝大多数 PR，超出的截断
 	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/pulls/%d/files?per_page=100", owner, repo, number)
 
 	var files []ChangedFile
 	if err := f.doGitHubGet(ctx, url, &files); err != nil {
-		return err
+		return nil, 0, 0, err
 	}
 
 	// 计算总变更量
+	var totalAdded, totalDeleted int
 	for _, file := range files {
-		dst.TotalAdded += file.Additions
-		dst.TotalDeleted += file.Deletions
+		totalAdded += file.Additions
+		totalDeleted += file.Deletions
 	}
 
-	dst.ChangedFiles = files
-	return nil
+	return files, totalAdded, totalDeleted, nil
 }
 
 // fetchCommits 拉取提交历史
-func (f *Fetcher) fetchCommits(ctx context.Context, owner, repo string, number int, dst *PRContext) error {
+func (f *Fetcher) fetchCommits(ctx context.Context, owner, repo string, number int) ([]CommitInfo, error) {
 	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/pulls/%d/commits?per_page=50", owner, repo, number)
 
 	var commits []commitResponse
 	if err := f.doGitHubGet(ctx, url, &commits); err != nil {
-		return err
+		return nil, err
 	}
 
-	dst.Commits = make([]CommitInfo, 0, len(commits))
+	commitInfos := make([]CommitInfo, 0, len(commits))
 	for _, c := range commits {
 		msg := c.Commit.Message
 		// 只取第一行作为摘要，避免超长 commit message
 		if idx := strings.IndexByte(msg, '\n'); idx > 0 {
 			msg = msg[:idx]
 		}
-		dst.Commits = append(dst.Commits, CommitInfo{
-			SHA:     c.SHA[:8],
+
+		sha := c.SHA
+		if len(sha) > 8 {
+			sha = sha[:8]
+		}
+
+		commitInfos = append(commitInfos, CommitInfo{
+			SHA:     sha,
 			Message: msg,
 			Author:  c.Commit.Author.Name,
 			Date:    c.Commit.Author.Date,
 		})
 	}
-	return nil
+
+	return commitInfos, nil
 }
 
 // doGitHubGet 发送带 Token 认证的 GET 请求并解析 JSON

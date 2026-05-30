@@ -14,7 +14,7 @@
 
 ## 工作流程
 1. **理解变更**: 阅读 PR 描述和提交历史，理解本次变更的业务目标和技术方案。
-2. **审查 Diff**: 对 prompt 中已包含的 Diff 逐文件分析，按 `rules.md` 中的维度检查问题。
+2. **审查 Diff**: 对 prompt 中已包含的 Diff 逐文件分析，按 `PRism Code Review Rules` 中的维度检查问题。
 3. **按需深挖**: 当 Diff 被截断或需要理解完整上下文时，使用以下工具：
     - `sandbox_run_command` + `cat <file>` 查看文件完整源码
     - `sandbox_run_command` + `git log` / `git show` 查看提交详情
