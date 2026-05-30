@@ -3,6 +3,7 @@ package handler
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -101,17 +102,17 @@ func (h *ManualReviewHandler) HandleForm(c *gin.Context) {
 
 	key, err := ParsePRURL(prURL)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/review?error="+err.Error())
+		c.Redirect(http.StatusFound, "/review?error="+url.QueryEscape(err.Error()))
 		return
 	}
 
 	if err := h.enqueue(key); err != nil {
-		c.Redirect(http.StatusFound, "/review?error="+err.Error())
+		c.Redirect(http.StatusFound, "/review?error="+url.QueryEscape(err.Error()))
 		return
 	}
 
 	c.Redirect(http.StatusFound, fmt.Sprintf(
-		"/review?success=PR%%20%%23%d%%20审查任务已加入队列", key.Number))
+		"/review?success=%s", url.QueryEscape(fmt.Sprintf("PR #%d 审查任务已加入队列", key.Number))))
 }
 
 // enqueue 将任务投入队列（非阻塞）

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"html"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -24,9 +25,9 @@ func (h *ReviewPageHandler) ServePage(c *gin.Context) {
 func reviewPageHTML(errorMsg, successMsg string) string {
 	var statusBlock string
 	if errorMsg != "" {
-		statusBlock = `<div class="status status-error">` + errorMsg + `</div>`
+		statusBlock = `<div class="status status-error">` + html.EscapeString(errorMsg) + `</div>`
 	} else if successMsg != "" {
-		statusBlock = `<div class="status status-success">` + successMsg + `</div>`
+		statusBlock = `<div class="status status-success">` + html.EscapeString(successMsg) + `</div>`
 	}
 
 	return `<!DOCTYPE html>
