@@ -87,7 +87,7 @@ func (ctx *PRContext) ToPrompt(owner, repo string, number int, url string) strin
 	}
 
 	// ---- 审查指引 ----
-	sb.WriteString("\n> 详细的审查规则请参见 `rules.md`，按其中定义的维度和分级标准进行审查。\n")
+	sb.WriteString("\n> 详细的审查规则请参见 `PRism Code Review Rules`，按其中定义的维度和分级标准进行审查。\n")
 
 	return sb.String()
 }
