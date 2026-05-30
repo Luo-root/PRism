@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	"github.com/luo-root/prism/internal/config"
+	"github.com/luo-root/prism/internal/fetcher" // 新增
 	"github.com/luo-root/prism/internal/handler"
 	"github.com/luo-root/prism/internal/notifier"
 	"github.com/luo-root/prism/internal/store"
@@ -38,22 +39,20 @@ func main() {
 		}
 	}()
 
-	// ---- 确保报告输出目录存在 ----
 	if err := os.MkdirAll(cfg.ReportOutputDir, 0755); err != nil {
 		log.Fatalf("创建报告输出目录失败: %v", err)
 	}
 
 	reviewQueue := make(chan webhook.PRKey, 10)
 
-	// 提前初始化 Handler，Worker 和 HTTP 路由共用同一个实例
 	reportH := handler.NewReportHandler(cfg.ReportOutputDir)
-
-	// ---- 新增：手动审查相关 Handler ----
 	manualH := handler.NewManualReviewHandler(reviewQueue)
 	reviewPageH := handler.NewReviewPageHandler()
 
-	// 启动后台审查工作协程
-	go startReviewWorker(ctx, cfg, reviewQueue, reportH)
+	// 新增：初始化上下文预取器
+	prFetcher := fetcher.NewFetcher(cfg.GitHubToken)
+
+	go startReviewWorker(ctx, cfg, reviewQueue, reportH, prFetcher)
 
 	webhookH := handler.NewWebhookHandler(cfg, reviewQueue)
 
@@ -67,15 +66,12 @@ func main() {
 		c.JSON(200, gin.H{"status": "ok", "app": "prism"})
 	})
 
-	// ---- Webhook（自动触发） ----
 	r.POST("/webhook/github", webhookH.HandleGitHub)
 
-	// ---- 手动审查（新增） ----
-	r.GET("/review", reviewPageH.ServePage)  // 表单页面
-	r.POST("/review", manualH.HandleForm)    // 表单提交
-	r.POST("/api/review", manualH.HandleAPI) // JSON API
+	r.GET("/review", reviewPageH.ServePage)
+	r.POST("/review", manualH.HandleForm)
+	r.POST("/api/review", manualH.HandleAPI)
 
-	// ---- 报告 ----
 	r.GET("/reports", reportH.ListReports)
 	r.GET("/reports/:filename", reportH.ServeReport)
 
@@ -86,7 +82,7 @@ func main() {
 }
 
 // startReviewWorker 从队列中消费 PR 审查任务
-func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webhook.PRKey, reportH *handler.ReportHandler) {
+func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webhook.PRKey, reportH *handler.ReportHandler, prFetcher *fetcher.Fetcher) {
 	feishuNotifier := notifier.NewFeishuNotifier(cfg)
 
 	for key := range queue {
@@ -100,12 +96,11 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 		}
 
 		record := &store.ReviewRecord{
-			Owner:         key.Owner,
-			Repo:          key.Repo,
-			Number:        key.Number,
-			URL:           key.URL,
-			Status:        store.ReviewStatusPending,
-			RequestPrompt: key.ToPrompt(),
+			Owner:  key.Owner,
+			Repo:   key.Repo,
+			Number: key.Number,
+			URL:    key.URL,
+			Status: store.ReviewStatusPending,
 		}
 
 		if err := w.ReviewStore.CreateRecord(record); err != nil {
@@ -119,7 +114,33 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 
 		startTime := time.Now()
 
-		result, err := w.Agent.Send(ctx, key.ToPrompt())
+		// ---- 多层级上下文获取 ----
+		// L0: 预取 PR 完整上下文（元数据 + diff + 提交历史）
+		log.Printf("[Fetcher] 正在预取 PR #%d 的上下文...", key.Number)
+		prCtx, err := prFetcher.Fetch(ctx, key.Owner, key.Repo, key.Number)
+		if err != nil {
+			log.Printf("[Fetcher] 预取上下文失败: %v，回退到精简 prompt", err)
+			// 降级：回退到只有元信息的精简 prompt
+			prCtx = nil
+		}
+
+		var prompt string
+		if prCtx != nil {
+			// 使用富上下文 prompt
+			prompt = prCtx.ToPrompt(key.Owner, key.Repo, key.Number, key.URL)
+			// 同时更新 record 的 RequestPrompt
+			record.RequestPrompt = prompt
+			log.Printf("[Fetcher] 上下文预取完成: %d 文件, +%d/-%d 行, %d commits",
+				len(prCtx.ChangedFiles), prCtx.TotalAdded, prCtx.TotalDeleted, len(prCtx.Commits))
+		} else {
+			// 降级路径
+			prompt = key.ToPrompt()
+			record.RequestPrompt = prompt
+		}
+
+		// L1 + L2: Agent 在推理过程中通过工具按需获取更深层上下文
+		// （Sandbox 工具获取文件全文、git log；Skills/Memory 获取历史审查记录）
+		result, err := w.Agent.Send(ctx, prompt)
 
 		duration := time.Since(startTime).Seconds()
 
@@ -141,7 +162,6 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 
 		log.Printf("✓ PR #%d 审查完成，耗时 %.2f 秒", key.Number, duration)
 
-		// ---- 查找本次 PR 对应的报告链接 ----
 		reportLink := reportH.FindReportFullURL(
 			key.Owner, key.Repo, key.Number,
 			cfg.PRismHost, cfg.PRismScheme,
