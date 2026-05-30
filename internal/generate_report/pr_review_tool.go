@@ -31,6 +31,7 @@ type IssueData struct {
 	Description   string `json:"description"`
 	CurrentCode   string `json:"current_code"`
 	SuggestedCode string `json:"suggested_code"`
+	Confidence    string `json:"confidence"` // high, medium, low
 }
 
 // PRSummaryData PR 变更总结数据
@@ -254,7 +255,14 @@ func parseIssueList(v any) []IssueData {
 			Description:   toString(itemMap["description"]),
 			CurrentCode:   toString(itemMap["current_code"]),
 			SuggestedCode: toString(itemMap["suggested_code"]),
+			Confidence:    toString(itemMap["confidence"]),
 		}
+
+		// 兜底：AI 漏填 confidence 时默认 medium
+		if issue.Confidence == "" {
+			issue.Confidence = "medium"
+		}
+
 		issues = append(issues, issue)
 	}
 
@@ -386,7 +394,7 @@ func issueArraySchema(severity string) map[string]any {
 		"description": severity + " 级别问题列表",
 		"items": map[string]any{
 			"type":     "object",
-			"required": []string{"file_name", "line_number", "title", "description", "current_code", "suggested_code"},
+			"required": []string{"file_name", "line_number", "title", "description", "current_code", "suggested_code", "confidence"},
 			"properties": map[string]any{
 				"expanded": map[string]any{
 					"type":        "boolean",
@@ -415,6 +423,11 @@ func issueArraySchema(severity string) map[string]any {
 				"suggested_code": map[string]any{
 					"type":        "string",
 					"description": "建议修复代码",
+				},
+				"confidence": map[string]any{
+					"type":        "string",
+					"enum":        []string{"high", "medium", "low"},
+					"description": "置信度：high=非常确定是真实问题，medium=有一定把握但可能受上下文限制，low=仅为建议性质，可能误报",
 				},
 			},
 		},
