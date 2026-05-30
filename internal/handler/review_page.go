@@ -4,8 +4,9 @@ import (
 	"embed"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"html/template"
+
+	"github.com/gin-gonic/gin"
 )
 
 //go:embed templates/review.html
