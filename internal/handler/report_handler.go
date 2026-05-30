@@ -200,7 +200,7 @@ func formatTimestamp(raw string) string {
 // 找不到时返回空字符串
 func (h *ReportHandler) FindReportURL(owner, repo string, prNumber int) string {
 	reports := h.scanReports()
-	targetRepo := owner + "/" + repo
+	targetRepo := strings.ReplaceAll(owner+"/"+repo, "/", "-")
 	targetPR := fmt.Sprintf("%d", prNumber)
 
 	for _, r := range reports {

@@ -6,7 +6,8 @@ import (
 
 	"github.com/Luo-root/pulse/components/agent"
 	"github.com/Luo-root/pulse/components/chatmodel/openai"
-	"github.com/Luo-root/pulse/components/sandbox"
+	"github.com/luo-root/prism/internal/sandbox"
+
 	"github.com/Luo-root/pulse/components/tools"
 	"github.com/luo-root/prism/internal/config"
 	"github.com/luo-root/prism/internal/generate_report"
@@ -33,7 +34,11 @@ func InitWorker(cfg *config.Config) (*Worker, error) {
 		tools.RegisterEnvTools(tr)
 		tools.RegisterWebTools(tr)
 		generate_report.RegisterPRReviewTools(tr)
-		sb := sandbox.NewProcessSandbox(sandbox.ProcessConfig{})
+		sb := sandbox.NewProcessSandbox(sandbox.ProcessConfig{
+			PreloadEnv: map[string]string{
+				"GH_TOKEN": cfg.GitHubToken,
+			},
+		})
 		err := sandbox.RegisterSandboxTools(tr, sb)
 		if err != nil {
 			return
