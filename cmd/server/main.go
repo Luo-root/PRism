@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
+	"os"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -18,35 +20,53 @@ import (
 
 func main() {
 	ctx := context.Background()
-	// 加载环境变量配置文件
+
 	if err := godotenv.Load(); err != nil {
 		log.Println("未找到 .env 文件，将使用系统环境变量")
 	}
 
 	cfg := config.Load()
 
-	_, err := worker.InitWorker(cfg)
+	w, err := worker.InitWorker(cfg)
 	if err != nil {
-		return
+		panic(err)
 	}
 
-	// 审查任务队列（带缓冲的通道）
+	defer func() {
+		if err := w.Close(); err != nil {
+			log.Printf("关闭 Worker 失败: %v", err)
+		}
+	}()
+
+	// ---- 确保报告输出目录存在 ----
+	if err := os.MkdirAll(cfg.ReportOutputDir, 0755); err != nil {
+		log.Fatalf("创建报告输出目录失败: %v", err)
+	}
+
 	reviewQueue := make(chan webhook.PRKey, 10)
 
-	// 启动后台审查工作协程（占位符，后续对接 Agent）
-	go startReviewWorker(ctx, cfg, reviewQueue)
+	// 提前初始化 ReportHandler，Worker 和 HTTP 路由共用同一个实例
+	reportH := handler.NewReportHandler(cfg.ReportOutputDir)
 
-	// 初始化处理器
+	// 启动后台审查工作协程
+	go startReviewWorker(ctx, cfg, reviewQueue, reportH)
+
 	webhookH := handler.NewWebhookHandler(cfg, reviewQueue)
 
-	// 注册路由
 	r := gin.Default()
+
+	r.GET("/", func(c *gin.Context) {
+		c.Redirect(http.StatusMovedPermanently, "/reports")
+	})
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok", "app": "prism"})
 	})
 
 	r.POST("/webhook/github", webhookH.HandleGitHub)
+
+	r.GET("/reports", reportH.ListReports)
+	r.GET("/reports/:filename", reportH.ServeReport)
 
 	log.Printf("PRism 服务启动于端口 :%s", cfg.Port)
 	if err := r.Run(":" + cfg.Port); err != nil {
@@ -55,8 +75,9 @@ func main() {
 }
 
 // startReviewWorker 从队列中消费 PR 审查任务
-func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webhook.PRKey) {
+func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webhook.PRKey, reportH *handler.ReportHandler) {
 	feishuNotifier := notifier.NewFeishuNotifier(cfg)
+
 	for key := range queue {
 		log.Printf("[Worker] 正在处理 PR #%d 的审查任务 %s/%s (%s)",
 			key.Number, key.Owner, key.Repo, key.URL)
@@ -66,6 +87,7 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 			log.Printf("获取 Worker 失败: %v", err)
 			continue
 		}
+
 		record := &store.ReviewRecord{
 			Owner:         key.Owner,
 			Repo:          key.Repo,
@@ -95,6 +117,9 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 			if updateErr := w.ReviewStore.UpdateStatus(record.ID, store.ReviewStatusFailed, err.Error()); updateErr != nil {
 				log.Printf("更新失败状态出错: %v", updateErr)
 			}
+			feishuNotifier.SendToAll(fmt.Sprintf(
+				"❌ PR #%d 审查失败\n仓库: %s/%s\n链接: %s\n错误: %v",
+				key.Number, key.Owner, key.Repo, key.URL, err))
 			continue
 		}
 
@@ -105,7 +130,20 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 
 		log.Printf("✓ PR #%d 审查完成，耗时 %.2f 秒", key.Number, duration)
 
-		feishuNotifier.SendToAll(fmt.Sprintf("✅ PR #%d 审查完成\n仓库: %s/%s\n链接: %s\n耗时: %.2f秒",
-			key.Number, key.Owner, key.Repo, key.URL, duration))
+		// ---- 查找本次 PR 对应的报告链接 ----
+		reportLink := reportH.FindReportFullURL(
+			key.Owner, key.Repo, key.Number,
+			cfg.PRismHost, cfg.PRismScheme,
+		)
+		reportSection := ""
+		if reportLink != "" {
+			reportSection = fmt.Sprintf("\n报告: %s", reportLink)
+		} else {
+			reportSection = fmt.Sprintf("\n报告列表: %s", cfg.ReportBaseURL())
+		}
+
+		feishuNotifier.SendToAll(fmt.Sprintf(
+			"✅ PR #%d 审查完成\n仓库: %s/%s\n链接: %s\n耗时: %.2f秒%s",
+			key.Number, key.Owner, key.Repo, key.URL, duration, reportSection))
 	}
 }

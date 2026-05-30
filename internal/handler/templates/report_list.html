@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PRism — Review Reports</title>
+    <link rel="preconnect" href="https://fonts.font.im">
+    <link href="https://fonts.font.im/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #fafafa;
+            --surface: #ffffff;
+            --border: #e5e5e5;
+            --text: #171717;
+            --text-secondary: #737373;
+            --text-tertiary: #a3a3a3;
+            --accent: #2563eb;
+            --accent-light: #eff6ff;
+            --accent-border: #bfdbfe;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .page {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 48px 24px;
+        }
+
+        /* ---- Header ---- */
+
+        .header {
+            margin-bottom: 48px;
+        }
+
+        .header-brand {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--accent);
+            margin-bottom: 12px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1.2;
+            margin-bottom: 8px;
+        }
+
+        .header h1 span {
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        .header-subtitle {
+            font-size: 15px;
+            color: var(--text-secondary);
+        }
+
+        /* ---- Stats Bar ---- */
+
+        .stats-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 24px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 32px;
+        }
+
+        .stats-left {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            font-variant-numeric: tabular-nums;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: var(--text-tertiary);
+        }
+
+        .btn-refresh {
+            font-family: 'Inter', sans-serif;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 6px 14px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-decoration: none;
+        }
+
+        .btn-refresh:hover {
+            color: var(--text);
+            border-color: var(--text-tertiary);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+
+        /* ---- Report List ---- */
+
+        .report-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .report-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 24px;
+            background: var(--surface);
+            text-decoration: none;
+            color: inherit;
+            transition: background 0.15s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .report-card:hover {
+            background: #f0f4ff;
+            border-left-color: var(--accent);
+        }
+
+        .report-main {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .report-repo {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--accent);
+            background: var(--accent-light);
+            border: 1px solid var(--accent-border);
+            padding: 3px 10px;
+            border-radius: 6px;
+            white-space: nowrap;
+        }
+
+        .report-pr {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text);
+            white-space: nowrap;
+        }
+
+        .report-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-shrink: 0;
+        }
+
+        .report-time {
+            font-size: 13px;
+            color: var(--text-tertiary);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .report-arrow {
+            color: var(--text-tertiary);
+            transition: transform 0.2s ease, color 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .report-card:hover .report-arrow {
+            transform: translateX(4px);
+            color: var(--accent);
+        }
+
+        /* ---- Empty State ---- */
+
+        .empty {
+            text-align: center;
+            padding: 80px 24px;
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+            background: var(--surface);
+        }
+
+        .empty-icon {
+            font-size: 40px;
+            margin-bottom: 16px;
+            opacity: 0.3;
+            filter: grayscale(1);
+        }
+
+        .empty-text {
+            font-size: 15px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .empty-sub {
+            font-size: 13px;
+            color: var(--text-tertiary);
+        }
+
+        /* ---- Footer ---- */
+
+        .footer {
+            margin-top: 64px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            color: var(--text-tertiary);
+        }
+
+        .footer-brand {
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+
+        /* ---- Staggered Reveal ---- */
+
+        .report-card {
+            opacity: 0;
+            animation: fadeUp 0.4s ease forwards;
+        }
+        .report-card:nth-child(1)  { animation-delay: 0.03s; }
+        .report-card:nth-child(2)  { animation-delay: 0.06s; }
+        .report-card:nth-child(3)  { animation-delay: 0.09s; }
+        .report-card:nth-child(4)  { animation-delay: 0.12s; }
+        .report-card:nth-child(5)  { animation-delay: 0.15s; }
+        .report-card:nth-child(6)  { animation-delay: 0.18s; }
+        .report-card:nth-child(7)  { animation-delay: 0.21s; }
+        .report-card:nth-child(8)  { animation-delay: 0.24s; }
+        .report-card:nth-child(9)  { animation-delay: 0.27s; }
+        .report-card:nth-child(10) { animation-delay: 0.30s; }
+        .report-card:nth-child(n+11) { animation-delay: 0.33s; }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ---- Responsive ---- */
+
+        @media (max-width: 640px) {
+            .page { padding: 24px 16px; }
+            .header h1 { font-size: 24px; }
+            .stats-bar { flex-direction: column; gap: 12px; align-items: flex-start; }
+            .report-main { flex-direction: column; align-items: flex-start; gap: 6px; }
+            .report-card { padding: 14px 18px; }
+            .report-time { font-size: 12px; }
+            .footer { flex-direction: column; gap: 8px; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+
+    <!-- Header -->
+    <header class="header">
+        <div class="header-brand">PRism</div>
+        <h1>Review <span>Reports</span></h1>
+        <p class="header-subtitle">AI-Powered Code Review &middot; Generated Reports</p>
+    </header>
+
+    <!-- Stats Bar -->
+    <div class="stats-bar">
+        <div class="stats-left">
+            <div class="stat-item">
+                <span class="stat-value">{{.TotalCount}}</span>
+                <span class="stat-label">Total Reports</span>
+            </div>
+        </div>
+        <a href="/reports" class="btn-refresh">Refresh</a>
+    </div>
+
+    <!-- Report List or Empty State -->
+    {{if eq .TotalCount 0}}
+    <div class="empty">
+        <div class="empty-icon">&#128203;</div>
+        <p class="empty-text">No review reports yet</p>
+        <p class="empty-sub">Reports will appear here after PR reviews are completed</p>
+    </div>
+    {{else}}
+    <div class="report-list">
+        {{range .Reports}}
+        <a href="{{.ViewURL}}" class="report-card">
+            <div class="report-main">
+                <span class="report-repo">{{.RepoName}}</span>
+                <span class="report-pr">PR #{{.PRNumber}}</span>
+            </div>
+            <div class="report-right">
+                <span class="report-time">{{.DisplayTime}}</span>
+                <svg class="report-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="M3 8H13M13 8L9 4M13 8L9 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+        </a>
+        {{end}}
+    </div>
+    {{end}}
+
+    <!-- Footer -->
+    <footer class="footer">
+        <span class="footer-brand">PRism</span>
+        <span>AI-Powered Code Review</span>
+    </footer>
+
+</div>
+</body>
+</html>

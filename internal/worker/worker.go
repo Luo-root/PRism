@@ -9,6 +9,7 @@ import (
 	"github.com/Luo-root/pulse/components/sandbox"
 	"github.com/Luo-root/pulse/components/tools"
 	"github.com/luo-root/prism/internal/config"
+	"github.com/luo-root/prism/internal/generate_report"
 	"github.com/luo-root/prism/internal/model"
 	"github.com/luo-root/prism/internal/skills"
 	"github.com/luo-root/prism/internal/store"
@@ -30,6 +31,7 @@ func InitWorker(cfg *config.Config) (*Worker, error) {
 		tr := tools.NewToolRegistry()
 		tools.RegisterEnvTools(tr)
 		tools.RegisterWebTools(tr)
+		generate_report.RegisterPRReviewTools(tr)
 		sb := sandbox.NewProcessSandbox(sandbox.ProcessConfig{})
 		err := sandbox.RegisterSandboxTools(tr, sb)
 		if err != nil {
@@ -122,4 +124,11 @@ func ResetWorker() {
 	initOnce = sync.Once{}
 	worker = nil
 	initErr = nil
+}
+
+func (w *Worker) Close() error {
+	if w.ReviewStore != nil {
+		return w.ReviewStore.Close()
+	}
+	return nil
 }

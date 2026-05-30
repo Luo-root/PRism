@@ -71,3 +71,11 @@ func (s *ReviewStore) ListRecords(owner, repo string, limit int) ([]ReviewRecord
 	}
 	return records, nil
 }
+
+func (s *ReviewStore) Close() error {
+	sqlDB, err := s.db.DB()
+	if err != nil {
+		return fmt.Errorf("获取底层数据库连接失败: %w", err)
+	}
+	return sqlDB.Close()
+}

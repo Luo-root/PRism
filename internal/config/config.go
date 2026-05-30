@@ -42,6 +42,11 @@ type Config struct {
 	MaxToolRounds int
 
 	FeishuWebhooks []FeishuWebhookConfig
+
+	// ---- 报告相关 ----
+	ReportOutputDir string // 报告文件输出目录
+	PRismHost       string // 服务域名，用于拼接完整报告链接（如 prism.example.com）
+	PRismScheme     string // 协议，http 或 https
 }
 
 func Load() *Config {
@@ -72,7 +77,34 @@ func Load() *Config {
 		MaxToolRounds: envInt("MAX_TOOL_ROUNDS", 50),
 
 		FeishuWebhooks: loadFeishuWebhooks(),
+
+		// ---- 报告相关 ----
+		ReportOutputDir: env("PR_REVIEW_OUTPUT_DIR", "output/pr-reviews"),
+		PRismHost:       env("PRISM_HOST", ""),
+		PRismScheme:     env("PRISM_SCHEME", "https"),
 	}
+}
+
+// BaseURL 返回拼接好的完整站点前缀，如 https://prism.example.com
+// 未配置 PRISM_HOST 时返回空字符串，调用方自行处理降级逻辑
+func (c *Config) BaseURL() string {
+	if c.PRismHost == "" {
+		return ""
+	}
+	scheme := c.PRismScheme
+	if scheme == "" {
+		scheme = "https"
+	}
+	return scheme + "://" + c.PRismHost
+}
+
+// ReportBaseURL 返回报告页面的根路径
+func (c *Config) ReportBaseURL() string {
+	base := c.BaseURL()
+	if base == "" {
+		return "/reports"
+	}
+	return base + "/reports"
 }
 
 func loadFeishuWebhooks() []FeishuWebhookConfig {

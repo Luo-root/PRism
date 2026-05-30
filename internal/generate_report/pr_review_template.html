@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PR Review — {{.RepoName}}#{{.PRNumber}}</title>
+    <!-- 替换为国内可访问的字体CDN -->
+    <link rel="preconnect" href="https://fonts.font.im">
+    <link href="https://fonts.font.im/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #fafafa;
+            --surface: #ffffff;
+            --border: #e5e5e5;
+            --text: #171717;
+            --text-secondary: #737373;
+            --text-tertiary: #a3a3a3;
+            --critical: #dc2626;
+            --critical-bg: #fef2f2;
+            --critical-border: #fecaca;
+            --warning: #d97706;
+            --warning-bg: #fffbeb;
+            --warning-border: #fde68a;
+            --info: #2563eb;
+            --info-bg: #eff6ff;
+            --info-border: #bfdbfe;
+            --nitpick: #6b7280;
+            --nitpick-bg: #f9fafb;
+            --nitpick-border: #e5e7eb;
+            --code-bg: #f5f5f5;
+            --success-bg: #f0fdf4;
+            --success-border: #bbf7d0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ---- Layout ---- */
+
+        .page {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 48px 24px;
+        }
+
+        /* ---- Header ---- */
+
+        .header {
+            margin-bottom: 48px;
+        }
+
+        .header-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: var(--text-tertiary);
+            letter-spacing: 0.02em;
+        }
+
+        .header-meta .dot {
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: var(--text-tertiary);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1.2;
+            margin-bottom: 8px;
+        }
+
+        .header h1 span {
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        .header .subtitle {
+            font-size: 15px;
+            color: var(--text-secondary);
+        }
+
+        .header .subtitle a {
+            color: var(--text);
+            text-decoration: underline;
+            text-decoration-color: var(--border);
+            text-underline-offset: 3px;
+        }
+
+        .header .subtitle a:hover {
+            text-decoration-color: var(--text);
+        }
+
+        /* ---- Stats ---- */
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 48px;
+        }
+
+        .stat {
+            background: var(--surface);
+            padding: 24px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 36px;
+            font-weight: 700;
+            letter-spacing: -0.04em;
+            line-height: 1;
+            margin-bottom: 6px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-tertiary);
+        }
+
+        .stat.critical .stat-value { color: var(--critical); }
+        .stat.warning .stat-value  { color: var(--warning); }
+        .stat.info .stat-value     { color: var(--info); }
+        .stat.nitpick .stat-value  { color: var(--nitpick); }
+
+        /* ---- Toolbar ---- */
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .toolbar-btn {
+            font-family: 'Inter', sans-serif;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 6px 14px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            letter-spacing: 0.01em;
+        }
+
+        .toolbar-btn:hover {
+            color: var(--text);
+            border-color: var(--text-tertiary);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+
+        .toolbar-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* ---- Section ---- */
+
+        .section {
+            margin-bottom: 56px;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 0;
+            padding: 16px 0;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.15s ease;
+        }
+
+        .section-header:hover {
+            color: var(--text);
+        }
+
+        .section-header:hover .section-chevron {
+            color: var(--text-secondary);
+        }
+
+        .section-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .section-dot.critical { background: var(--critical); }
+        .section-dot.warning  { background: var(--warning); }
+        .section-dot.info     { background: var(--info); }
+        .section-dot.nitpick  { background: var(--nitpick); }
+
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-secondary);
+        }
+
+        .section-count {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-tertiary);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .section-chevron {
+            margin-left: auto;
+            color: var(--text-tertiary);
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), color 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .section-header[aria-expanded="false"] .section-chevron {
+            transform: rotate(-90deg);
+        }
+
+        .section-body {
+            overflow: hidden;
+            transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+            opacity 0.25s ease,
+            margin 0.35s ease;
+            max-height: 50000px;
+            opacity: 1;
+            margin-top: 20px;
+        }
+
+        .section-body.collapsed {
+            max-height: 0;
+            opacity: 0;
+            margin-top: 0;
+            pointer-events: none;
+        }
+
+        .section-empty {
+            padding: 32px;
+            text-align: center;
+            color: var(--text-tertiary);
+            font-size: 14px;
+            background: var(--bg);
+            border-radius: 8px;
+            border: 1px dashed var(--border);
+        }
+
+        /* ---- Issue Card ---- */
+
+        .issue {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 16px;
+            overflow: hidden;
+            transition: box-shadow 0.15s ease;
+        }
+
+        .issue:last-child {
+            margin-bottom: 0;
+        }
+
+        .issue:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .issue-top {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg);
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.15s ease;
+        }
+
+        .issue-top:hover {
+            background: #f0f0f0;
+        }
+
+        .issue-tag {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 3px 10px;
+            border-radius: 6px;
+            flex-shrink: 0;
+        }
+
+        .issue-tag.critical {
+            background: var(--critical-bg);
+            color: var(--critical);
+            border: 1px solid var(--critical-border);
+        }
+
+        .issue-tag.warning {
+            background: var(--warning-bg);
+            color: var(--warning);
+            border: 1px solid var(--warning-border);
+        }
+
+        .issue-tag.info {
+            background: var(--info-bg);
+            color: var(--info);
+            border: 1px solid var(--info-border);
+        }
+
+        .issue-tag.nitpick {
+            background: var(--nitpick-bg);
+            color: var(--nitpick);
+            border: 1px solid var(--nitpick-border);
+        }
+
+        .issue-file {
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .issue-line {
+            color: var(--text-tertiary);
+            margin-left: 2px;
+        }
+
+        .issue-title-preview {
+            font-size: 13px;
+            color: var(--text-tertiary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .issue-chevron {
+            color: var(--text-tertiary);
+            flex-shrink: 0;
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-left: 8px;
+        }
+
+        .issue-top[aria-expanded="false"] .issue-chevron {
+            transform: rotate(-90deg);
+        }
+
+        .issue-body {
+            overflow: hidden;
+            transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+            opacity 0.2s ease;
+            max-height: 50000px;
+            opacity: 1;
+        }
+
+        .issue-body.collapsed {
+            max-height: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .issue-content {
+            padding: 20px;
+        }
+
+        .issue-desc {
+            font-size: 14px;
+            color: var(--text);
+            margin-bottom: 16px;
+            line-height: 1.7;
+        }
+
+        .issue-desc code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            background: var(--code-bg);
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: var(--critical);
+        }
+
+        /* ---- Code Block ---- */
+
+        .code-block {
+            background: var(--code-bg);
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+
+        .code-block:last-child {
+            margin-bottom: 0;
+        }
+
+        .code-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-tertiary);
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+        }
+
+        .code-block pre {
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            padding: 16px;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            font-family: inherit;
+        }
+
+        /* ---- Suggestion ---- */
+
+        .suggestion {
+            background: var(--success-bg);
+            border: 1px solid var(--success-border);
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin-top: 16px;
+        }
+
+        .suggestion-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #16a34a;
+            margin-bottom: 10px;
+            letter-spacing: 0.02em;
+        }
+
+        .suggestion .code-block {
+            background: var(--surface);
+            margin-bottom: 0;
+        }
+
+        /* ---- Summary row for collapsed state ---- */
+
+        .collapsed-summary {
+            display: none;
+            padding: 10px 20px;
+            font-size: 13px;
+            color: var(--text-tertiary);
+            background: var(--bg);
+            border-top: 1px solid var(--border);
+            font-style: italic;
+        }
+
+        .issue-body.collapsed + .collapsed-summary,
+        .issue-body:not(.collapsed) + .collapsed-summary {
+            display: none;
+        }
+
+        /* ---- Footer ---- */
+
+        .footer {
+            margin-top: 64px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            color: var(--text-tertiary);
+        }
+
+        .footer-brand {
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+
+        /* ---- Responsive ---- */
+
+        @media (max-width: 640px) {
+            .page { padding: 24px 16px; }
+            .header h1 { font-size: 22px; }
+            .stats { grid-template-columns: repeat(2, 1fr); }
+            .stat-value { font-size: 28px; }
+            .issue-top { flex-direction: column; align-items: flex-start; gap: 6px; }
+            .issue-title-preview { display: none; }
+            .footer { flex-direction: column; gap: 8px; text-align: center; }
+            .toolbar { flex-wrap: wrap; }
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+
+    <!-- Header -->
+    <header class="header">
+        <div class="header-meta">
+            <span>PR Review</span>
+            <span class="dot"></span>
+            <span>{{.Timestamp.Format "2006-01-02 15:04:05"}}</span>
+        </div>
+        <h1>{{.PRTitle}} <span>#{{.PRNumber}}</span></h1>
+        <p class="subtitle">
+            <a href="{{.PRLink}}">{{.RepoName}}</a> &middot; opened by {{.Author}}
+        </p>
+    </header>
+
+    <!-- Stats -->
+    <div class="stats">
+        <div class="stat critical">
+            <div class="stat-value">{{.CriticalCount}}</div>
+            <div class="stat-label">Critical</div>
+        </div>
+        <div class="stat warning">
+            <div class="stat-value">{{.WarningCount}}</div>
+            <div class="stat-label">Warning</div>
+        </div>
+        <div class="stat info">
+            <div class="stat-value">{{.InfoCount}}</div>
+            <div class="stat-label">Suggestion</div>
+        </div>
+        <div class="stat nitpick">
+            <div class="stat-value">{{.NitpickCount}}</div>
+            <div class="stat-label">Nitpick</div>
+        </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <button class="toolbar-btn" id="btn-expand-all">Expand All</button>
+        <button class="toolbar-btn" id="btn-collapse-all">Collapse All</button>
+    </div>
+
+    <!-- ===== Critical ===== -->
+    <section class="section" data-severity="critical">
+        <div class="section-header" aria-expanded="true" role="button" tabindex="0">
+            <span class="section-dot critical"></span>
+            <span class="section-title">Critical</span>
+            <span class="section-count">{{.CriticalCount}}</span>
+            <svg class="section-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        <div class="section-body">
+            {{range .CriticalIssues}}
+            <div class="issue">
+                <div class="issue-top" aria-expanded="{{if .Expanded}}true{{else}}false{{end}}" role="button" tabindex="0">
+                    <span class="issue-tag critical">Critical</span>
+                    <span class="issue-file">{{.FileName}}<span class="issue-line">:{{.LineNumber}}</span></span>
+                    <span class="issue-title-preview">{{.Title}}</span>
+                    <svg class="issue-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none">
+                        <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div class="issue-body {{if not .Expanded}}collapsed{{end}}">
+                    <div class="issue-content">
+                        <p class="issue-desc">{{.Description}}</p>
+                        <div class="code-block">
+                            <div class="code-label">Current</div>
+                            <pre><code>{{.CurrentCode}}</code></pre>
+                        </div>
+                        <div class="suggestion">
+                            <div class="suggestion-label">Suggested Fix</div>
+                            <div class="code-block">
+                                <pre><code>{{.SuggestedCode}}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {{end}}
+        </div>
+    </section>
+
+    <!-- ===== Warning ===== -->
+    <section class="section" data-severity="warning">
+        <div class="section-header" aria-expanded="true" role="button" tabindex="0">
+            <span class="section-dot warning"></span>
+            <span class="section-title">Warning</span>
+            <span class="section-count">{{.WarningCount}}</span>
+            <svg class="section-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        <div class="section-body">
+            {{range .WarningIssues}}
+            <div class="issue">
+                <div class="issue-top" aria-expanded="{{if .Expanded}}true{{else}}false{{end}}" role="button" tabindex="0">
+                    <span class="issue-tag warning">Warning</span>
+                    <span class="issue-file">{{.FileName}}<span class="issue-line">:{{.LineNumber}}</span></span>
+                    <span class="issue-title-preview">{{.Title}}</span>
+                    <svg class="issue-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none">
+                        <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div class="issue-body {{if not .Expanded}}collapsed{{end}}">
+                    <div class="issue-content">
+                        <p class="issue-desc">{{.Description}}</p>
+                        <div class="code-block">
+                            <div class="code-label">Current</div>
+                            <pre><code>{{.CurrentCode}}</code></pre>
+                        </div>
+                        <div class="suggestion">
+                            <div class="suggestion-label">Suggested Fix</div>
+                            <div class="code-block">
+                                <pre><code>{{.SuggestedCode}}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {{end}}
+        </div>
+    </section>
+
+    <!-- ===== Suggestion ===== -->
+    <section class="section" data-severity="info">
+        <div class="section-header" aria-expanded="true" role="button" tabindex="0">
+            <span class="section-dot info"></span>
+            <span class="section-title">Suggestion</span>
+            <span class="section-count">{{.InfoCount}}</span>
+            <svg class="section-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        <div class="section-body">
+            {{range .InfoIssues}}
+            <div class="issue">
+                <div class="issue-top" aria-expanded="{{if .Expanded}}true{{else}}false{{end}}" role="button" tabindex="0">
+                    <span class="issue-tag info">Suggestion</span>
+                    <span class="issue-file">{{.FileName}}<span class="issue-line">:{{.LineNumber}}</span></span>
+                    <span class="issue-title-preview">{{.Title}}</span>
+                    <svg class="issue-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none">
+                        <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div class="issue-body {{if not .Expanded}}collapsed{{end}}">
+                    <div class="issue-content">
+                        <p class="issue-desc">{{.Description}}</p>
+                        <div class="code-block">
+                            <div class="code-label">Current</div>
+                            <pre><code>{{.CurrentCode}}</code></pre>
+                        </div>
+                        <div class="suggestion">
+                            <div class="suggestion-label">Suggested Fix</div>
+                            <div class="code-block">
+                                <pre><code>{{.SuggestedCode}}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {{end}}
+        </div>
+    </section>
+
+    <!-- ===== Nitpick ===== -->
+    <section class="section" data-severity="nitpick">
+        <div class="section-header" aria-expanded="true" role="button" tabindex="0">
+            <span class="section-dot nitpick"></span>
+            <span class="section-title">Nitpick</span>
+            <span class="section-count">{{.NitpickCount}}</span>
+            <svg class="section-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        <div class="section-body">
+            {{if eq .NitpickCount 0}}
+            <div class="section-empty">No nitpicks</div>
+            {{else}}
+            {{range .NitpickIssues}}
+            <div class="issue">
+                <div class="issue-top" aria-expanded="{{if .Expanded}}true{{else}}false{{end}}" role="button" tabindex="0">
+                    <span class="issue-tag nitpick">Nitpick</span>
+                    <span class="issue-file">{{.FileName}}<span class="issue-line">:{{.LineNumber}}</span></span>
+                    <span class="issue-title-preview">{{.Title}}</span>
+                    <svg class="issue-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none">
+                        <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div class="issue-body {{if not .Expanded}}collapsed{{end}}">
+                    <div class="issue-content">
+                        <p class="issue-desc">{{.Description}}</p>
+                        <div class="code-block">
+                            <div class="code-label">Current</div>
+                            <pre><code>{{.CurrentCode}}</code></pre>
+                        </div>
+                        <div class="suggestion">
+                            <div class="suggestion-label">Suggested Fix</div>
+                            <div class="code-block">
+                                <pre><code>{{.SuggestedCode}}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {{end}}
+            {{end}}
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <span class="footer-brand">PRism</span>
+        <span>AI-Powered Code Review</span>
+    </footer>
+
+</div>
+
+<script>
+    // ================================================================
+    //  Section Toggle
+    // ================================================================
+
+    document.querySelectorAll('.section-header').forEach(header => {
+        header.addEventListener('click', () => toggleSection(header));
+        header.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleSection(header);
+            }
+        });
+    });
+
+    function toggleSection(header) {
+        const body = header.nextElementSibling;
+        const expanded = header.getAttribute('aria-expanded') === 'true';
+
+        if (expanded) {
+            header.setAttribute('aria-expanded', 'false');
+            body.classList.add('collapsed');
+        } else {
+            header.setAttribute('aria-expanded', 'true');
+            body.classList.remove('collapsed');
+        }
+    }
+
+    // ================================================================
+    //  Issue Toggle
+    // ================================================================
+
+    document.querySelectorAll('.issue-top').forEach(top => {
+        top.addEventListener('click', () => toggleIssue(top));
+        top.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleIssue(top);
+            }
+        });
+    });
+
+    function toggleIssue(top) {
+        const body = top.nextElementSibling;
+        const expanded = top.getAttribute('aria-expanded') === 'true';
+
+        if (expanded) {
+            top.setAttribute('aria-expanded', 'false');
+            body.classList.add('collapsed');
+        } else {
+            top.setAttribute('aria-expanded', 'true');
+            body.classList.remove('collapsed');
+        }
+    }
+
+    // ================================================================
+    //  Expand / Collapse All
+    // ================================================================
+
+    document.getElementById('btn-expand-all').addEventListener('click', () => {
+        // Expand all sections
+        document.querySelectorAll('.section-header').forEach(h => {
+            h.setAttribute('aria-expanded', 'true');
+            h.nextElementSibling.classList.remove('collapsed');
+        });
+        // Expand all issues
+        document.querySelectorAll('.issue-top').forEach(t => {
+            t.setAttribute('aria-expanded', 'true');
+            t.nextElementSibling.classList.remove('collapsed');
+        });
+    });
+
+    document.getElementById('btn-collapse-all').addEventListener('click', () => {
+        // Collapse all issues first
+        document.querySelectorAll('.issue-top').forEach(t => {
+            t.setAttribute('aria-expanded', 'false');
+            t.nextElementSibling.classList.add('collapsed');
+        });
+        // Then collapse all sections
+        document.querySelectorAll('.section-header').forEach(h => {
+            h.setAttribute('aria-expanded', 'false');
+            h.nextElementSibling.classList.add('collapsed');
+        });
+    });
+
+    // ================================================================
+    //  Keyboard shortcut: Escape to collapse focused card
+    // ================================================================
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            // Collapse the currently focused issue or section
+            const active = document.activeElement;
+            if (active && active.classList.contains('issue-top')) {
+                active.setAttribute('aria-expanded', 'false');
+                active.nextElementSibling.classList.add('collapsed');
+            }
+        }
+    });
+</script>
+</body>
+</html>
