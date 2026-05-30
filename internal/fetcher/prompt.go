@@ -87,14 +87,7 @@ func (ctx *PRContext) ToPrompt(owner, repo string, number int, url string) strin
 	}
 
 	// ---- 审查指引 ----
-	sb.WriteString("\n### 审查指引\n")
-	sb.WriteString("请从以下维度进行代码审查：\n")
-	sb.WriteString("1. **正确性**: 逻辑是否正确，边界条件是否处理\n")
-	sb.WriteString("2. **安全性**: 是否存在安全漏洞（注入、越权、敏感信息泄露）\n")
-	sb.WriteString("3. **性能**: 是否有性能隐患（N+1查询、内存泄漏、阻塞调用）\n")
-	sb.WriteString("4. **可维护性**: 代码风格、命名、复杂度、重复代码\n")
-	sb.WriteString("5. **架构**: 是否符合项目现有架构模式，改动影响面是否可控\n")
-	sb.WriteString("\n如果需要查看某个文件的完整源码或其他关联文件，请使用提供的工具获取。\n")
+	sb.WriteString("\n> 详细的审查规则请参见 `rules.md`，按其中定义的维度和分级标准进行审查。\n")
 
 	return sb.String()
 }
