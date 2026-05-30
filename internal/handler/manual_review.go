@@ -41,7 +41,6 @@ type ReviewResponse struct {
 }
 
 // ParsePRURL 解析 GitHub PR URL 为 PRKey
-// ParsePRURL 解析 GitHub PR URL 为 PRKey
 func ParsePRURL(url string) (*webhook.PRKey, error) {
 	url = strings.TrimSpace(url)
 	if url == "" {

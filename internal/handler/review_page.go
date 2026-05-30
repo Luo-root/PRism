@@ -2,9 +2,8 @@ package handler
 
 import (
 	"embed"
-	"net/http"
-
 	"html/template"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
@@ -12,11 +11,15 @@ import (
 //go:embed templates/review.html
 var reviewPageHTML embed.FS
 
+var reviewTmpl = template.Must(template.ParseFS(reviewPageHTML, "templates/review.html"))
+
 // ReviewPageHandler 提供手动审查的 Web 表单页面
-type ReviewPageHandler struct{}
+type ReviewPageHandler struct {
+	tmpl *template.Template
+}
 
 func NewReviewPageHandler() *ReviewPageHandler {
-	return &ReviewPageHandler{}
+	return &ReviewPageHandler{tmpl: reviewTmpl}
 }
 
 // ServePage 处理 GET /review —— 渲染表单页面
@@ -32,14 +35,8 @@ func (h *ReviewPageHandler) ServePage(c *gin.Context) {
 		Success: successMsg,
 	}
 
-	tmpl, err := template.ParseFS(reviewPageHTML, "templates/review.html")
-	if err != nil {
-		c.String(http.StatusInternalServerError, "Failed to load review page template")
-		return
-	}
-
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	if err := tmpl.Execute(c.Writer, data); err != nil {
+	if err := h.tmpl.Execute(c.Writer, data); err != nil {
 		c.String(http.StatusInternalServerError, "Failed to render review page")
 	}
 }
