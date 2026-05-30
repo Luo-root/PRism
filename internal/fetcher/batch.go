@@ -75,6 +75,10 @@ func SplitIntoBatches(files []ChangedFile) [][]ChangedFile {
 func BuildBatchPrompt(prCtx *PRContext, files []ChangedFile,
 	owner, repo string, number int, batchIdx, totalBatches int) string {
 
+	if prCtx == nil {
+		return ""
+	}
+
 	var sb strings.Builder
 
 	sb.WriteString("## PR 批次审查任务\n\n")
@@ -140,6 +144,10 @@ func BuildBatchPrompt(prCtx *PRContext, files []ChangedFile,
 // BuildMergePrompt 构建合并 prompt，交给主 Agent 汇总并调用工具生成报告
 func BuildMergePrompt(prCtx *PRContext, batchOutputs []BatchOutput,
 	owner, repo string, number int, url string) string {
+
+	if prCtx == nil {
+		return ""
+	}
 
 	var sb strings.Builder
 
