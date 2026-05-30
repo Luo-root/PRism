@@ -45,8 +45,12 @@ func main() {
 
 	reviewQueue := make(chan webhook.PRKey, 10)
 
-	// 提前初始化 ReportHandler，Worker 和 HTTP 路由共用同一个实例
+	// 提前初始化 Handler，Worker 和 HTTP 路由共用同一个实例
 	reportH := handler.NewReportHandler(cfg.ReportOutputDir)
+
+	// ---- 新增：手动审查相关 Handler ----
+	manualH := handler.NewManualReviewHandler(reviewQueue)
+	reviewPageH := handler.NewReviewPageHandler()
 
 	// 启动后台审查工作协程
 	go startReviewWorker(ctx, cfg, reviewQueue, reportH)
@@ -56,15 +60,22 @@ func main() {
 	r := gin.Default()
 
 	r.GET("/", func(c *gin.Context) {
-		c.Redirect(http.StatusMovedPermanently, "/reports")
+		c.Redirect(http.StatusMovedPermanently, "/review")
 	})
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok", "app": "prism"})
 	})
 
+	// ---- Webhook（自动触发） ----
 	r.POST("/webhook/github", webhookH.HandleGitHub)
 
+	// ---- 手动审查（新增） ----
+	r.GET("/review", reviewPageH.ServePage)  // 表单页面
+	r.POST("/review", manualH.HandleForm)    // 表单提交
+	r.POST("/api/review", manualH.HandleAPI) // JSON API
+
+	// ---- 报告 ----
 	r.GET("/reports", reportH.ListReports)
 	r.GET("/reports/:filename", reportH.ServeReport)
 
