@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -71,11 +72,11 @@ func ExecuteBatches(ctx context.Context, cfg *config.Config,
 	sem := make(chan struct{}, MaxBatchConcurrency)
 
 	for i, batch := range batches {
-		sem <- struct{}{} // 在启动 goroutine 前获取信号量
+		sem <- struct{}{}
 		wg.Add(1)
 		go func(idx int, files []fetcher.ChangedFile) {
 			defer wg.Done()
-			defer func() { <-sem }() // 完成后释放信号量
+			defer func() { <-sem }()
 
 			prompt := fetcher.BuildBatchPrompt(prCtx, files, owner, repo, number, idx+1, len(batches))
 
@@ -90,8 +91,10 @@ func ExecuteBatches(ctx context.Context, cfg *config.Config,
 			out := fetcher.BatchOutput{BatchIndex: idx, FileNames: names}
 			if err != nil {
 				out.Err = err
-			} else {
+			} else if resp != nil {
 				out.Content = resp.Content
+			} else {
+				out.Err = fmt.Errorf("batch %d: agent returned nil response", idx+1)
 			}
 			results[idx] = out
 		}(i, batch)

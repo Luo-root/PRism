@@ -176,7 +176,9 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 		// ---- 处理结果 ----
 		if reviewErr != nil {
 			log.Printf("审查失败 PR #%d: %v", key.Number, reviewErr)
-			_ = w.ReviewStore.UpdateStatus(record.ID, store.ReviewStatusFailed, reviewErr.Error())
+			if updateErr := w.ReviewStore.UpdateStatus(record.ID, store.ReviewStatusFailed, reviewErr.Error()); updateErr != nil {
+				log.Printf("更新失败状态出错: %v", updateErr)
+			}
 			feishuNotifier.SendToAll(fmt.Sprintf(
 				"❌ PR #%d 审查失败\n仓库: %s/%s\n链接: %s\n错误: %v",
 				key.Number, key.Owner, key.Repo, key.URL, reviewErr))
