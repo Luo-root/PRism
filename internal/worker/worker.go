@@ -125,3 +125,10 @@ func ResetWorker() {
 	worker = nil
 	initErr = nil
 }
+
+func (w *Worker) Close() error {
+	if w.ReviewStore != nil {
+		return w.ReviewStore.Close()
+	}
+	return nil
+}

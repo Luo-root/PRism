@@ -27,10 +27,16 @@ func main() {
 
 	cfg := config.Load()
 
-	_, err := worker.InitWorker(cfg)
+	w, err := worker.InitWorker(cfg)
 	if err != nil {
-		return
+		panic(err)
 	}
+
+	defer func() {
+		if err := w.Close(); err != nil {
+			log.Printf("关闭 Worker 失败: %v", err)
+		}
+	}()
 
 	// ---- 确保报告输出目录存在 ----
 	if err := os.MkdirAll(cfg.ReportOutputDir, 0755); err != nil {
