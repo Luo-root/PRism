@@ -50,6 +50,31 @@
             padding: 48px 24px;
         }
 
+        /* ---- Nav Bar ---- */
+
+        .nav-bar {
+            margin-bottom: 32px;
+        }
+
+        .nav-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-tertiary);
+            text-decoration: none;
+            padding: 6px 12px;
+            margin-left: -12px;
+            border-radius: 6px;
+            transition: color 0.15s ease, background 0.15s ease;
+        }
+
+        .nav-back:hover {
+            color: var(--text);
+            background: var(--surface);
+        }
+
         /* ---- Header ---- */
 
         .header {
@@ -428,6 +453,31 @@
             border: 1px solid var(--nitpick-border);
         }
 
+        .issue-confidence {
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 2px 8px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+        .issue-confidence.high {
+            background: #f0fdf4;
+            color: #16a34a;
+            border: 1px solid #bbf7d0;
+        }
+        .issue-confidence.medium {
+            background: #fffbeb;
+            color: #d97706;
+            border: 1px solid #fde68a;
+        }
+        .issue-confidence.low {
+            background: #f5f5f5;
+            color: #a3a3a3;
+            border: 1px solid #e5e7eb;
+        }
+
         .issue-file {
             font-family: 'JetBrains Mono', 'Courier New', monospace;
             font-size: 13px;
@@ -608,6 +658,16 @@
 <body>
 <div class="page">
 
+    <!-- Nav Bar -->
+    <nav class="nav-bar">
+        <a href="/reports" class="nav-back">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M10 12L6 8L10 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>All Reports</span>
+        </a>
+    </nav>
+
     <!-- Header -->
     <header class="header">
         <div class="header-meta">
@@ -685,6 +745,7 @@
             <div class="issue">
                 <div class="issue-top" aria-expanded="{{if .Expanded}}true{{else}}false{{end}}" role="button" tabindex="0">
                     <span class="issue-tag critical">Critical</span>
+                    <span class="issue-confidence {{.Confidence}}">{{.Confidence}}</span>
                     <span class="issue-file">{{.FileName}}<span class="issue-line">:{{.LineNumber}}</span></span>
                     <span class="issue-title-preview">{{.Title}}</span>
                     <svg class="issue-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none">
@@ -726,6 +787,7 @@
             <div class="issue">
                 <div class="issue-top" aria-expanded="{{if .Expanded}}true{{else}}false{{end}}" role="button" tabindex="0">
                     <span class="issue-tag warning">Warning</span>
+                    <span class="issue-confidence {{.Confidence}}">{{.Confidence}}</span>
                     <span class="issue-file">{{.FileName}}<span class="issue-line">:{{.LineNumber}}</span></span>
                     <span class="issue-title-preview">{{.Title}}</span>
                     <svg class="issue-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none">
@@ -767,6 +829,7 @@
             <div class="issue">
                 <div class="issue-top" aria-expanded="{{if .Expanded}}true{{else}}false{{end}}" role="button" tabindex="0">
                     <span class="issue-tag info">Suggestion</span>
+                    <span class="issue-confidence {{.Confidence}}">{{.Confidence}}</span>
                     <span class="issue-file">{{.FileName}}<span class="issue-line">:{{.LineNumber}}</span></span>
                     <span class="issue-title-preview">{{.Title}}</span>
                     <svg class="issue-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none">
@@ -811,6 +874,7 @@
             <div class="issue">
                 <div class="issue-top" aria-expanded="{{if .Expanded}}true{{else}}false{{end}}" role="button" tabindex="0">
                     <span class="issue-tag nitpick">Nitpick</span>
+                    <span class="issue-confidence {{.Confidence}}">{{.Confidence}}</span>
                     <span class="issue-file">{{.FileName}}<span class="issue-line">:{{.LineNumber}}</span></span>
                     <span class="issue-title-preview">{{.Title}}</span>
                     <svg class="issue-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none">
