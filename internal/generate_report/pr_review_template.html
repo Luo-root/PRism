@@ -102,6 +102,94 @@
             text-decoration-color: var(--text);
         }
 
+        /* ---- Change Summary ---- */
+
+        .summary-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 48px;
+        }
+
+        .summary-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .summary-label {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-tertiary);
+        }
+
+        .summary-metrics {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .summary-metrics strong {
+            color: var(--text);
+        }
+
+        .metric-sep {
+            color: var(--border);
+        }
+
+        .metric.added {
+            color: #16a34a;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .metric.deleted {
+            color: var(--critical);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .summary-overview {
+            font-size: 15px;
+            line-height: 1.7;
+            color: var(--text);
+            margin-bottom: 0;
+        }
+
+        .summary-impact {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 14px;
+            line-height: 1.7;
+            color: var(--text-secondary);
+        }
+
+        .summary-impact-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--info);
+            background: var(--info-bg);
+            border: 1px solid var(--info-border);
+            padding: 2px 8px;
+            border-radius: 4px;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
         /* ---- Stats ---- */
 
         .stats {
@@ -512,6 +600,8 @@
             .issue-title-preview { display: none; }
             .footer { flex-direction: column; gap: 8px; text-align: center; }
             .toolbar { flex-wrap: wrap; }
+            .summary-header { flex-direction: column; align-items: flex-start; }
+            .summary-impact { flex-direction: column; gap: 6px; }
         }
     </style>
 </head>
@@ -530,6 +620,29 @@
             <a href="{{.PRLink}}">{{.RepoName}}</a> &middot; opened by {{.Author}}
         </p>
     </header>
+
+    <!-- Change Summary -->
+    {{if .Summary}}
+    <div class="summary-card">
+        <div class="summary-header">
+            <span class="summary-label">Change Summary</span>
+            <div class="summary-metrics">
+                <span class="metric"><strong>{{.Summary.FilesChanged}}</strong> files</span>
+                <span class="metric-sep">&middot;</span>
+                <span class="metric added">+{{.Summary.LinesAdded}}</span>
+                <span class="metric-sep">&middot;</span>
+                <span class="metric deleted">-{{.Summary.LinesDeleted}}</span>
+            </div>
+        </div>
+        <p class="summary-overview">{{.Summary.Overview}}</p>
+        {{if .Summary.ImpactScope}}
+        <div class="summary-impact">
+            <span class="summary-impact-label">Impact</span>
+            <span>{{.Summary.ImpactScope}}</span>
+        </div>
+        {{end}}
+    </div>
+    {{end}}
 
     <!-- Stats -->
     <div class="stats">
