@@ -71,11 +71,11 @@ func ExecuteBatches(ctx context.Context, cfg *config.Config,
 	sem := make(chan struct{}, MaxBatchConcurrency)
 
 	for i, batch := range batches {
+		sem <- struct{}{} // 在启动 goroutine 前获取信号量
 		wg.Add(1)
 		go func(idx int, files []fetcher.ChangedFile) {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
+			defer func() { <-sem }() // 完成后释放信号量
 
 			prompt := fetcher.BuildBatchPrompt(prCtx, files, owner, repo, number, idx+1, len(batches))
 

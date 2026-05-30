@@ -137,12 +137,16 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 
 			batchResults := worker.ExecuteBatches(ctx, cfg, prCtx, key.Owner, key.Repo, key.Number)
 
-			// 检查是否全部失败
-			allFailed := len(batchResults) > 0
-			for _, br := range batchResults {
-				if br.Err == nil {
-					allFailed = false
-					break
+			// 检查是否全部失败或结果为空
+			allFailed := true
+			if len(batchResults) == 0 {
+				allFailed = true // 空结果视为全部失败
+			} else {
+				for _, br := range batchResults {
+					if br.Err == nil {
+						allFailed = false
+						break
+					}
 				}
 			}
 
