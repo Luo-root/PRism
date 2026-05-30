@@ -26,6 +26,9 @@ const (
 
 // NeedsBatching 判断 PR 是否需要分批审查
 func NeedsBatching(prCtx *PRContext) bool {
+	if prCtx == nil {
+		return false
+	}
 	if len(prCtx.ChangedFiles) > SmallPRMaxFiles {
 		return true
 	}
@@ -40,6 +43,11 @@ func NeedsBatching(prCtx *PRContext) bool {
 func SplitIntoBatches(files []ChangedFile) [][]ChangedFile {
 	if len(files) == 0 {
 		return nil
+	}
+
+	// 防御性校验
+	if BatchMaxFiles <= 0 {
+		return [][]ChangedFile{files}
 	}
 
 	var batches [][]ChangedFile
