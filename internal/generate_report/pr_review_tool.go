@@ -33,22 +33,32 @@ type IssueData struct {
 	SuggestedCode string `json:"suggested_code"`
 }
 
+// PRSummaryData PR 变更总结数据
+type PRSummaryData struct {
+	FilesChanged int    `json:"files_changed"`
+	LinesAdded   int    `json:"lines_added"`
+	LinesDeleted int    `json:"lines_deleted"`
+	Overview     string `json:"overview"`
+	ImpactScope  string `json:"impact_scope"`
+}
+
 // PRReviewData 填充模板所需的完整数据
 type PRReviewData struct {
-	RepoName       string      `json:"repo_name"`
-	PRNumber       int         `json:"pr_number"`
-	PRTitle        string      `json:"pr_title"`
-	PRLink         string      `json:"pr_link"`
-	Author         string      `json:"author"`
-	Timestamp      time.Time   `json:"-"`
-	CriticalCount  int         `json:"critical_count"`
-	WarningCount   int         `json:"warning_count"`
-	InfoCount      int         `json:"info_count"`
-	NitpickCount   int         `json:"nitpick_count"`
-	CriticalIssues []IssueData `json:"critical_issues"`
-	WarningIssues  []IssueData `json:"warning_issues"`
-	InfoIssues     []IssueData `json:"info_issues"`
-	NitpickIssues  []IssueData `json:"nitpick_issues"`
+	RepoName       string         `json:"repo_name"`
+	PRNumber       int            `json:"pr_number"`
+	PRTitle        string         `json:"pr_title"`
+	PRLink         string         `json:"pr_link"`
+	Author         string         `json:"author"`
+	Timestamp      time.Time      `json:"-"`
+	Summary        *PRSummaryData `json:"summary"`
+	CriticalCount  int            `json:"critical_count"`
+	WarningCount   int            `json:"warning_count"`
+	InfoCount      int            `json:"info_count"`
+	NitpickCount   int            `json:"nitpick_count"`
+	CriticalIssues []IssueData    `json:"critical_issues"`
+	WarningIssues  []IssueData    `json:"warning_issues"`
+	InfoIssues     []IssueData    `json:"info_issues"`
+	NitpickIssues  []IssueData    `json:"nitpick_issues"`
 }
 
 // GenerateResult 工具返回的结果
@@ -123,6 +133,25 @@ func GeneratePRReviewPage(args map[string]any) (*GenerateResult, error) {
 		data.Timestamp = ts
 	} else {
 		data.Timestamp = time.Now()
+	}
+
+	// --- 解析变更总结（可选） ---
+	if summaryRaw, ok := args["summary"]; ok && summaryRaw != nil {
+		if summaryMap, ok := summaryRaw.(map[string]any); ok {
+			summary := &PRSummaryData{}
+			if v, ok := toInt(summaryMap["files_changed"]); ok {
+				summary.FilesChanged = v
+			}
+			if v, ok := toInt(summaryMap["lines_added"]); ok {
+				summary.LinesAdded = v
+			}
+			if v, ok := toInt(summaryMap["lines_deleted"]); ok {
+				summary.LinesDeleted = v
+			}
+			summary.Overview = toString(summaryMap["overview"])
+			summary.ImpactScope = toString(summaryMap["impact_scope"])
+			data.Summary = summary
+		}
 	}
 
 	// --- 计数 ---
@@ -300,6 +329,32 @@ var generatePRReviewParams = map[string]any{
 		"timestamp": map[string]any{
 			"type":        "string",
 			"description": "审查时间，格式 YYYY-MM-DD HH:mm:ss",
+		},
+		"summary": map[string]any{
+			"type":        "object",
+			"description": "PR 变更总结",
+			"properties": map[string]any{
+				"files_changed": map[string]any{
+					"type":        "integer",
+					"description": "变更文件数量",
+				},
+				"lines_added": map[string]any{
+					"type":        "integer",
+					"description": "新增行数",
+				},
+				"lines_deleted": map[string]any{
+					"type":        "integer",
+					"description": "删除行数",
+				},
+				"overview": map[string]any{
+					"type":        "string",
+					"description": "变更核心目的概述",
+				},
+				"impact_scope": map[string]any{
+					"type":        "string",
+					"description": "影响范围评估",
+				},
+			},
 		},
 		"critical_count": map[string]any{
 			"type":        "integer",

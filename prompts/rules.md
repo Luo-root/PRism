@@ -38,3 +38,8 @@
 - **始终使用 `generate_pr_review_page` 工具生成 HTML 报告，不要手动构建**。
 - **确保所有计数字段与实际问题列表数量一致**。
 - **问题描述要清晰准确，代码示例要经过转义处理**。
+- 当使用 sandbox_run_command 执行 gh CLI 命令时，必须始终使用 --repo 参数指定目标仓库，
+  因为沙箱的工作目录不是 git 仓库。例如：
+  - gh pr list --repo owner/repo
+  - gh pr view 123 --repo owner/repo
+  - gh issue list --repo owner/repo
