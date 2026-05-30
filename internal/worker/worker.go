@@ -24,6 +24,7 @@ var (
 	worker   *Worker
 	initOnce sync.Once
 	initErr  error
+	mu       sync.RWMutex
 )
 
 func InitWorker(cfg *config.Config) (*Worker, error) {
@@ -100,12 +101,16 @@ func InitWorker(cfg *config.Config) (*Worker, error) {
 			agent.WithMemoryController(controller),
 		)
 
+		mu.Lock()
 		worker = &Worker{
 			Agent:       agent,
 			ReviewStore: reviewStore,
 		}
+		mu.Unlock()
 	})
 
+	mu.RLock()
+	defer mu.RUnlock()
 	if initErr != nil {
 		return nil, initErr
 	}
@@ -114,6 +119,9 @@ func InitWorker(cfg *config.Config) (*Worker, error) {
 }
 
 func GetWorker() (*Worker, error) {
+	mu.RLock()
+	defer mu.RUnlock()
+
 	if worker == nil {
 		return nil, fmt.Errorf("Worker 尚未初始化，请先调用 InitWorker")
 	}
@@ -121,6 +129,9 @@ func GetWorker() (*Worker, error) {
 }
 
 func ResetWorker() {
+	mu.Lock()
+	defer mu.Unlock()
+
 	initOnce = sync.Once{}
 	worker = nil
 	initErr = nil
