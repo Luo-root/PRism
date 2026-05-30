@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/Luo-root/pulse/components/schema"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	"github.com/luo-root/prism/internal/config"
@@ -82,8 +83,12 @@ func main() {
 }
 
 // startReviewWorker 从队列中消费 PR 审查任务
-func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webhook.PRKey, reportH *handler.ReportHandler, prFetcher *fetcher.Fetcher) {
+func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webhook.PRKey,
+	reportH *handler.ReportHandler, prFetcher *fetcher.Fetcher) {
+
 	feishuNotifier := notifier.NewFeishuNotifier(cfg)
+	hostPort := cfg.PRismHost
+	scheme := cfg.PRismScheme
 
 	for key := range queue {
 		log.Printf("[Worker] 正在处理 PR #%d 的审查任务 %s/%s (%s)",
@@ -95,6 +100,7 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 			continue
 		}
 
+		// ---- 创建审查记录 ----
 		record := &store.ReviewRecord{
 			Owner:  key.Owner,
 			Repo:   key.Repo,
@@ -102,56 +108,80 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 			URL:    key.URL,
 			Status: store.ReviewStatusPending,
 		}
-
 		if err := w.ReviewStore.CreateRecord(record); err != nil {
 			log.Printf("创建审查记录失败: %v", err)
 			continue
 		}
-
 		if err := w.ReviewStore.UpdateStatus(record.ID, store.ReviewStatusRunning, ""); err != nil {
 			log.Printf("更新状态为 running 失败: %v", err)
 		}
 
 		startTime := time.Now()
 
-		// ---- 多层级上下文获取 ----
-		// L0: 预取 PR 完整上下文（元数据 + diff + 提交历史）
+		// ---- L0: 预取 PR 上下文 ----
 		log.Printf("[Fetcher] 正在预取 PR #%d 的上下文...", key.Number)
-		prCtx, err := prFetcher.Fetch(ctx, key.Owner, key.Repo, key.Number)
-		if err != nil {
-			log.Printf("[Fetcher] 预取上下文失败: %v，回退到精简 prompt", err)
-			// 降级：回退到只有元信息的精简 prompt
-			prCtx = nil
-		}
+		prCtx, fetchErr := prFetcher.Fetch(ctx, key.Owner, key.Repo, key.Number)
 
-		var prompt string
-		if prCtx != nil {
-			// 使用富上下文 prompt
-			prompt = prCtx.ToPrompt(key.Owner, key.Repo, key.Number, key.URL)
-			// 同时更新 record 的 RequestPrompt
-			record.RequestPrompt = prompt
-			log.Printf("[Fetcher] 上下文预取完成: %d 文件, +%d/-%d 行, %d commits",
-				len(prCtx.ChangedFiles), prCtx.TotalAdded, prCtx.TotalDeleted, len(prCtx.Commits))
+		var result *schema.Message
+		var reviewErr error
+
+		if fetchErr != nil {
+			// 预取失败，降级到精简 prompt
+			log.Printf("[Fetcher] 预取失败: %v，使用精简 prompt", fetchErr)
+			result, reviewErr = w.Agent.Send(ctx, key.ToPrompt())
+
+		} else if fetcher.NeedsBatching(prCtx) {
+			// ---- 大 PR：分批并发审查 ----
+			log.Printf("[Worker] PR #%d 触发分批审查 (%d 文件, +%d -%d)",
+				key.Number, len(prCtx.ChangedFiles), prCtx.TotalAdded, prCtx.TotalDeleted)
+
+			batchResults := worker.ExecuteBatches(ctx, cfg, prCtx, key.Owner, key.Repo, key.Number)
+
+			// 检查是否全部失败或结果为空
+			allFailed := true
+			if len(batchResults) == 0 {
+				allFailed = true // 空结果视为全部失败
+			} else {
+				for _, br := range batchResults {
+					if br.Err == nil {
+						allFailed = false
+						break
+					}
+				}
+			}
+
+			if allFailed {
+				log.Printf("[Worker] 所有批次均失败，降级到单 Agent 全量审查")
+				record.RequestPrompt = prCtx.ToPrompt(key.Owner, key.Repo, key.Number, key.URL)
+				result, reviewErr = w.Agent.Send(ctx, record.RequestPrompt)
+			} else {
+				// 合并批次结果，主 Agent 调工具生成报告
+				mergePrompt := fetcher.BuildMergePrompt(prCtx, batchResults,
+					key.Owner, key.Repo, key.Number, key.URL)
+				record.RequestPrompt = mergePrompt
+				result, reviewErr = w.Agent.Send(ctx, mergePrompt)
+			}
+
 		} else {
-			// 降级路径
-			prompt = key.ToPrompt()
+			// ---- 小 PR：单 Agent 流程 ----
+			log.Printf("[Worker] PR #%d 走单 Agent 审查 (%d 文件)",
+				key.Number, len(prCtx.ChangedFiles))
+			prompt := prCtx.ToPrompt(key.Owner, key.Repo, key.Number, key.URL)
 			record.RequestPrompt = prompt
+			result, reviewErr = w.Agent.Send(ctx, prompt)
 		}
-
-		// L1 + L2: Agent 在推理过程中通过工具按需获取更深层上下文
-		// （Sandbox 工具获取文件全文、git log；Skills/Memory 获取历史审查记录）
-		result, err := w.Agent.Send(ctx, prompt)
 
 		duration := time.Since(startTime).Seconds()
 
-		if err != nil {
-			log.Printf("审查失败 PR #%d: %v", key.Number, err)
-			if updateErr := w.ReviewStore.UpdateStatus(record.ID, store.ReviewStatusFailed, err.Error()); updateErr != nil {
+		// ---- 处理结果 ----
+		if reviewErr != nil {
+			log.Printf("审查失败 PR #%d: %v", key.Number, reviewErr)
+			if updateErr := w.ReviewStore.UpdateStatus(record.ID, store.ReviewStatusFailed, reviewErr.Error()); updateErr != nil {
 				log.Printf("更新失败状态出错: %v", updateErr)
 			}
 			feishuNotifier.SendToAll(fmt.Sprintf(
 				"❌ PR #%d 审查失败\n仓库: %s/%s\n链接: %s\n错误: %v",
-				key.Number, key.Owner, key.Repo, key.URL, err))
+				key.Number, key.Owner, key.Repo, key.URL, reviewErr))
 			continue
 		}
 
@@ -162,10 +192,8 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 
 		log.Printf("✓ PR #%d 审查完成，耗时 %.2f 秒", key.Number, duration)
 
-		reportLink := reportH.FindReportFullURL(
-			key.Owner, key.Repo, key.Number,
-			cfg.PRismHost, cfg.PRismScheme,
-		)
+		// ---- 查找报告链接 ----
+		reportLink := reportH.FindReportFullURL(key.Owner, key.Repo, key.Number, hostPort, scheme)
 		reportSection := ""
 		if reportLink != "" {
 			reportSection = fmt.Sprintf("\n报告: %s", reportLink)
