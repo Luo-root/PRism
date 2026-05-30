@@ -158,13 +158,18 @@ func ExtractPRKey(p *Payload) (*PRKey, error) {
 	}, nil
 }
 
+// ToPrompt 生成精简 prompt（无 diff）。
+// 正常路径使用 fetcher.PRContext.ToPrompt() 生成富上下文，
+// 仅在预取失败时回退到此方法。
 func (k *PRKey) ToPrompt() string {
 	var sb strings.Builder
 
-	sb.WriteString("## Pull Request 信息\n\n")
+	sb.WriteString("## Pull Request 审查任务\n\n")
+	sb.WriteString("### 基本信息\n")
 	sb.WriteString(fmt.Sprintf("- **仓库**: %s/%s\n", k.Owner, k.Repo))
 	sb.WriteString(fmt.Sprintf("- **PR 编号**: #%d\n", k.Number))
 	sb.WriteString(fmt.Sprintf("- **PR 链接**: %s\n", k.URL))
+	sb.WriteString("\n> 上下文预取失败，请使用工具获取 PR diff 和文件内容后再进行审查。\n")
 
 	return sb.String()
 }
