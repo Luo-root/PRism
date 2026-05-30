@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -40,6 +41,7 @@ type ReviewResponse struct {
 }
 
 // ParsePRURL 解析 GitHub PR URL 为 PRKey
+// ParsePRURL 解析 GitHub PR URL 为 PRKey
 func ParsePRURL(url string) (*webhook.PRKey, error) {
 	url = strings.TrimSpace(url)
 	if url == "" {
@@ -51,8 +53,10 @@ func ParsePRURL(url string) (*webhook.PRKey, error) {
 		return nil, fmt.Errorf("无效的 GitHub PR 链接，请输入形如 https://github.com/owner/repo/pull/123 的地址")
 	}
 
-	var number int
-	fmt.Sscanf(matches[3], "%d", &number)
+	number, err := strconv.Atoi(matches[3])
+	if err != nil {
+		return nil, fmt.Errorf("无法解析 PR 编号 '%s': %w", matches[3], err)
+	}
 
 	key := &webhook.PRKey{
 		Owner:  matches[1],
