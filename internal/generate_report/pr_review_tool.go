@@ -305,7 +305,7 @@ func toBool(v any) bool {
 // generatePRReviewParams 参数 Schema（发给模型用）
 var generatePRReviewParams = map[string]any{
 	"type":     "object",
-	"required": []string{"repo_name", "pr_number", "pr_title", "pr_link", "author", "timestamp"},
+	"required": []string{"repo_name", "pr_number", "pr_title", "pr_link", "author"},
 	"properties": map[string]any{
 		"repo_name": map[string]any{
 			"type":        "string",
