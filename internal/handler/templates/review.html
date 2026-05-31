@@ -25,6 +25,10 @@
             --info: #2563eb;
             --info-bg: #eff6ff;
             --info-border: #bfdbfe;
+            --stream-bg: #0d1117;
+            --stream-text: #c9d1d9;
+            --stream-border: #30363d;
+            --stream-header-bg: #161b22;
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -37,14 +41,13 @@
             -webkit-font-smoothing: antialiased;
             min-height: 100vh;
             display: flex;
-            align-items: center;
             justify-content: center;
-            padding: 24px;
+            padding: 48px 24px;
         }
 
-        .container {
+        .page {
             width: 100%;
-            max-width: 560px;
+            max-width: 720px;
         }
 
         .brand {
@@ -54,205 +57,195 @@
             margin-bottom: 40px;
         }
 
-        .brand-name {
-            font-size: 15px;
-            font-weight: 600;
-            letter-spacing: -0.01em;
-        }
+        .brand-name { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 
         .brand-tag {
-            font-size: 11px;
-            font-weight: 500;
+            font-size: 11px; font-weight: 500;
             color: var(--text-tertiary);
-            background: var(--bg);
-            border: 1px solid var(--border);
-            padding: 2px 8px;
-            border-radius: 999px;
+            background: var(--bg); border: 1px solid var(--border);
+            padding: 2px 8px; border-radius: 999px;
         }
 
-        h1 {
-            font-size: 28px;
-            font-weight: 700;
-            letter-spacing: -0.03em;
-            line-height: 1.2;
-            margin-bottom: 8px;
-        }
+        h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; margin-bottom: 8px; }
 
-        .desc {
-            font-size: 15px;
-            color: var(--text-secondary);
-            margin-bottom: 32px;
-            line-height: 1.7;
-        }
+        .desc { font-size: 15px; color: var(--text-secondary); margin-bottom: 32px; line-height: 1.7; }
 
-        .form-group {
-            margin-bottom: 20px;
-        }
+        .form-group { margin-bottom: 20px; }
 
         .form-label {
-            display: block;
-            font-size: 12px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--text-secondary);
-            margin-bottom: 8px;
+            display: block; font-size: 12px; font-weight: 600;
+            text-transform: uppercase; letter-spacing: 0.06em;
+            color: var(--text-secondary); margin-bottom: 8px;
         }
 
         .form-input {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 14px;
-            width: 100%;
-            padding: 14px 16px;
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            background: var(--surface);
-            color: var(--text);
-            outline: none;
+            font-family: 'JetBrains Mono', monospace; font-size: 14px;
+            width: 100%; padding: 14px 16px;
+            border: 1px solid var(--border); border-radius: 10px;
+            background: var(--surface); color: var(--text); outline: none;
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
 
-        .form-input::placeholder {
-            color: var(--text-tertiary);
-            font-family: 'Inter', sans-serif;
-            font-size: 14px;
-        }
+        .form-input::placeholder { color: var(--text-tertiary); font-family: 'Inter', sans-serif; }
+        .form-input:focus { border-color: var(--text-secondary); box-shadow: 0 0 0 3px rgba(0,0,0,0.04); }
 
-        .form-input:focus {
-            border-color: var(--text-secondary);
-            box-shadow: 0 0 0 3px rgba(0,0,0,0.04);
-        }
-
-        .form-hint {
-            font-size: 13px;
-            color: var(--text-tertiary);
-            margin-top: 8px;
-        }
+        .form-hint { font-size: 13px; color: var(--text-tertiary); margin-top: 8px; }
 
         .form-hint code {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 12px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            padding: 1px 6px;
-            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace; font-size: 12px;
+            background: var(--bg); border: 1px solid var(--border);
+            padding: 1px 6px; border-radius: 4px;
         }
 
         .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            padding: 14px 24px;
-            font-family: 'Inter', sans-serif;
-            font-size: 14px;
-            font-weight: 600;
-            color: #fff;
-            background: var(--accent);
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: background 0.15s ease, transform 0.1s ease;
-            letter-spacing: 0.01em;
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 100%; padding: 14px 24px;
+            font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600;
+            color: #fff; background: var(--accent); border: none; border-radius: 10px;
+            cursor: pointer; transition: background 0.15s ease, transform 0.1s ease;
         }
 
-        .btn:hover {
-            background: var(--accent-hover);
-        }
-
-        .btn:active {
-            transform: scale(0.98);
-        }
-
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
+        .btn:hover { background: var(--accent-hover); }
+        .btn:active { transform: scale(0.98); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
         .status {
-            padding: 12px 16px;
-            border-radius: 8px;
-            font-size: 14px;
-            margin-bottom: 24px;
-            line-height: 1.6;
+            padding: 12px 16px; border-radius: 8px;
+            font-size: 14px; margin-bottom: 24px; line-height: 1.6;
         }
 
-        .status-error {
-            background: var(--error-bg);
-            border: 1px solid var(--error-border);
-            color: var(--error);
+        .status-error { background: var(--error-bg); border: 1px solid var(--error-border); color: var(--error); }
+        .status-success { background: var(--success-bg); border: 1px solid var(--success-border); color: var(--success); }
+
+        /* ---- Stream Panel ---- */
+
+        .stream-panel {
+            margin-top: 32px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--stream-border);
+            animation: fadeUp 0.4s ease forwards;
         }
 
-        .status-success {
-            background: var(--success-bg);
-            border: 1px solid var(--success-border);
-            color: var(--success);
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to   { opacity: 1; transform: translateY(0); }
         }
 
-        .divider {
-            margin: 32px 0;
-            border: none;
-            border-top: 1px solid var(--border);
+        .stream-header {
+            display: flex; align-items: center; gap: 10px;
+            padding: 14px 20px;
+            background: var(--stream-header-bg);
+            border-bottom: 1px solid var(--stream-border);
         }
 
-        .api-info {
+        .stream-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .stream-dot.pending   { background: #6b7280; }
+        .stream-dot.fetching  { background: var(--info); animation: pulse 1.5s ease infinite; }
+        .stream-dot.running   { background: var(--success); animation: pulse 1.5s ease infinite; }
+        .stream-dot.batching  { background: #d97706; animation: pulse 1.5s ease infinite; }
+        .stream-dot.completed { background: var(--success); }
+        .stream-dot.failed    { background: var(--error); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50%      { opacity: 0.4; }
+        }
+
+        .stream-status {
+            font-size: 13px; font-weight: 600;
+            color: var(--stream-text); letter-spacing: 0.01em;
+        }
+
+        .stream-repo {
+            font-family: 'JetBrains Mono', monospace; font-size: 12px;
+            color: #8b949e; margin-left: auto;
+        }
+
+        .stream-timer {
+            font-family: 'JetBrains Mono', monospace; font-size: 12px;
+            color: #8b949e;
+        }
+
+        .stream-body {
+            background: var(--stream-bg);
+            padding: 20px;
+            max-height: 560px;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        .stream-body::-webkit-scrollbar { width: 6px; }
+        .stream-body::-webkit-scrollbar-track { background: transparent; }
+        .stream-body::-webkit-scrollbar-thumb { background: var(--stream-border); border-radius: 3px; }
+
+        #stream-content {
+            font-family: 'JetBrains Mono', monospace;
             font-size: 13px;
-            color: var(--text-tertiary);
-            line-height: 1.7;
+            line-height: 1.75;
+            color: var(--stream-text);
+            white-space: pre-wrap;
+            word-break: break-word;
+            margin: 0;
         }
 
-        .api-info strong {
-            font-weight: 600;
-            color: var(--text-secondary);
+        .stream-cursor {
+            display: inline;
+            color: #58a6ff;
+            animation: blink 1s step-end infinite;
         }
 
+        @keyframes blink { 50% { opacity: 0; } }
+
+        .stream-footer {
+            padding: 14px 20px;
+            background: var(--stream-header-bg);
+            border-top: 1px solid var(--stream-border);
+            display: flex; align-items: center; justify-content: space-between;
+        }
+
+        .stream-footer a {
+            font-size: 13px; font-weight: 500;
+            color: #58a6ff; text-decoration: none;
+        }
+
+        .stream-footer a:hover { text-decoration: underline; }
+
+        /* ---- Shared ---- */
+
+        .divider { margin: 32px 0; border: none; border-top: 1px solid var(--border); }
+
+        .api-info { font-size: 13px; color: var(--text-tertiary); line-height: 1.7; }
+        .api-info strong { font-weight: 600; color: var(--text-secondary); }
         .api-info code {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 12px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            padding: 2px 6px;
-            border-radius: 4px;
-            color: var(--text);
+            font-family: 'JetBrains Mono', monospace; font-size: 12px;
+            background: var(--bg); border: 1px solid var(--border);
+            padding: 2px 6px; border-radius: 4px; color: var(--text);
         }
-
         .api-info pre {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 12px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 12px 16px;
-            margin-top: 8px;
-            overflow-x: auto;
-            line-height: 1.6;
+            font-family: 'JetBrains Mono', monospace; font-size: 12px;
+            background: var(--bg); border: 1px solid var(--border);
+            border-radius: 8px; padding: 12px 16px; margin-top: 8px;
+            overflow-x: auto; line-height: 1.6;
         }
 
-        .nav-links {
-            margin-top: 24px;
-            display: flex;
-            gap: 16px;
-            font-size: 13px;
-        }
-
-        .nav-links a {
-            color: var(--info);
-            text-decoration: none;
-            transition: color 0.15s ease;
-        }
-
-        .nav-links a:hover {
-            color: var(--text);
-        }
+        .nav-links { margin-top: 24px; display: flex; gap: 16px; font-size: 13px; }
+        .nav-links a { color: var(--info); text-decoration: none; transition: color 0.15s ease; }
+        .nav-links a:hover { color: var(--text); }
 
         @media (max-width: 640px) {
+            body { padding: 24px 16px; }
             h1 { font-size: 22px; }
-            .container { max-width: 100%; }
+            .stream-body { max-height: 400px; }
         }
     </style>
 </head>
 <body>
-<div class="container">
+<div class="page">
     <div class="brand">
         <span class="brand-name">PRism</span>
         <span class="brand-tag">Manual Review</span>
@@ -261,35 +254,38 @@
     <h1>发起代码审查</h1>
     <p class="desc">粘贴 GitHub Pull Request 链接，系统将自动拉取代码变更并进行智能分析。</p>
 
-    {{if .Error}}
-    <div class="status status-error">{{.Error}}</div>
-    {{else if .Success}}
-    <div class="status status-success">{{.Success}}</div>
-    {{end}}
+    {{if .Error}}<div class="status status-error">{{.Error}}</div>{{end}}
+    {{if .Success}}<div class="status status-success">{{.Success}}</div>{{end}}
 
-    <form method="POST" action="/review" id="review-form">
+    <form id="review-form">
         <div class="form-group">
             <label class="form-label" for="pr_url">PR 链接</label>
-            <input
-                    class="form-input"
-                    type="url"
-                    id="pr_url"
-                    name="pr_url"
-                    placeholder="https://github.com/owner/repo/pull/123"
-                    required
-                    autocomplete="off"
-                    spellcheck="false"
-            >
-            <p class="form-hint">
-                支持格式: <code>https://github.com/{owner}/{repo}/pull/{number}</code>
-            </p>
+            <input class="form-input" type="url" id="pr_url" name="pr_url"
+                   placeholder="https://github.com/owner/repo/pull/123"
+                   required autocomplete="off" spellcheck="false">
+            <p class="form-hint">支持格式: <code>https://github.com/{owner}/{repo}/pull/{number}</code></p>
         </div>
-
         <button class="btn" type="submit" id="submit-btn">开始审查</button>
     </form>
 
-    <hr class="divider">
+    <!-- Stream Panel — hidden by default, shown when a task is active -->
+    <div class="stream-panel" id="stream-panel" style="display:none;">
+        <div class="stream-header">
+            <span class="stream-dot" id="stream-dot"></span>
+            <span class="stream-status" id="stream-status-text">等待中...</span>
+            <span class="stream-timer" id="stream-timer">0:00</span>
+            <span class="stream-repo" id="stream-repo"></span>
+        </div>
+        <div class="stream-body" id="stream-body">
+            <pre id="stream-content"></pre><span class="stream-cursor" id="stream-cursor">▌</span>
+        </div>
+        <div class="stream-footer">
+            <span id="stream-footer-msg" style="font-size:13px;color:#8b949e;"></span>
+            <a href="/reports" id="stream-report-link" style="display:none;">查看报告 →</a>
+        </div>
+    </div>
 
+    <hr class="divider">
     <div class="api-info">
         <strong>API 调用</strong> — 发送 POST 请求到 <code>/api/review</code>:
         <pre><code>curl -X POST /api/review \
@@ -299,16 +295,282 @@
 
     <div class="nav-links">
         <a href="/reports">查看报告</a>
-        <a href="/health">健康检查</a>
+        <a href="javascript:void(0)" id="health-check-link">健康检查</a>
+    </div>
+</div>
+
+<!-- Hidden element carrying server-side task state for JS to read -->
+<div id="task-params" style="display:none;"
+     data-owner="{{.Owner}}" data-repo="{{.Repo}}" data-number="{{.Number}}"></div>
+
+<!-- Health Check Status Modal -->
+<div id="health-modal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
+    <div style="background:white; padding:24px; border-radius:12px; max-width:400px; width:90%; box-shadow:0 4px 24px rgba(0,0,0,0.1);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <h3 style="margin:0; font-size:16px;">系统健康状态</h3>
+            <button onclick="document.getElementById('health-modal').style.display='none'" style="background:none; border:none; cursor:pointer; font-size:20px; color:#666;">×</button>
+        </div>
+        <div id="health-status-content" style="font-size:14px; line-height:1.6; color:#333;"></div>
     </div>
 </div>
 
 <script>
-    document.getElementById('review-form').addEventListener('submit', function() {
-        var btn = document.getElementById('submit-btn');
-        btn.disabled = true;
-        btn.textContent = '提交中...';
-    });
+    (function() {
+        // ============================================================
+        //  DOM refs
+        // ============================================================
+        var form        = document.getElementById('review-form');
+        var input       = document.getElementById('pr_url');
+        var submitBtn   = document.getElementById('submit-btn');
+        var panel       = document.getElementById('stream-panel');
+        var dot         = document.getElementById('stream-dot');
+        var statusText  = document.getElementById('stream-status-text');
+        var timerEl     = document.getElementById('stream-timer');
+        var repoEl      = document.getElementById('stream-repo');
+        var contentEl   = document.getElementById('stream-content');
+        var cursorEl    = document.getElementById('stream-cursor');
+        var footerMsg   = document.getElementById('stream-footer-msg');
+        var reportLink  = document.getElementById('stream-report-link');
+        var params      = document.getElementById('task-params');
+        var healthLink  = document.getElementById('health-check-link');
+        var healthModal = document.getElementById('health-modal');
+        var healthContent = document.getElementById('health-status-content');
+
+        var currentES   = null;   // active EventSource
+        var timerHandle = null;
+        var startTime   = null;
+
+        // ============================================================
+        //  Health Check Handler
+        // ============================================================
+        if (healthLink) {
+            healthLink.addEventListener('click', function(e) {
+                e.preventDefault();
+                healthContent.innerHTML = '<div style="text-align:center; color:#666;">检查中...</div>';
+                healthModal.style.display = 'flex';
+
+                fetch('/health', { method: 'GET' })
+                    .then(function(res) { return res.json(); })
+                    .then(function(data) {
+                        var html = '<div style="padding:12px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#16a34a;">';
+                        html += '<strong>✓ 系统正常</strong><br>';
+                        html += '状态: ' + (data.status || 'unknown') + '<br>';
+                        html += '应用: ' + (data.app || 'unknown');
+                        html += '</div>';
+                        healthContent.innerHTML = html;
+                    })
+                    .catch(function(err) {
+                        healthContent.innerHTML = '<div style="padding:12px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#dc2626;">';
+                        healthContent.innerHTML += '<strong>✗ 连接失败</strong><br>';
+                        healthContent.innerHTML += '错误: ' + err.message;
+                        healthContent.innerHTML += '</div>';
+                    });
+            });
+        }
+
+        // Close modal on outside click
+        if (healthModal) {
+            healthModal.addEventListener('click', function(e) {
+                if (e.target === healthModal) {
+                    healthModal.style.display = 'none';
+                }
+            });
+        }
+
+        // ============================================================
+        //  Status labels
+        // ============================================================
+        var STATUS_LABELS = {
+            pending:   '等待中',
+            fetching:  '正在获取 PR 上下文...',
+            running:   '正在审查代码...',
+            batching:  '正在分批处理...',
+            completed: '审查完成',
+            failed:    '审查失败'
+        };
+        
+        // ============================================================
+        //  On page load — auto-reconnect if task params in URL
+        // ============================================================
+        var owner  = params.dataset.owner;
+        var repo   = params.dataset.repo;
+        var number = params.dataset.number;
+
+        if (owner && repo && number) {
+            input.value = 'https://github.com/' + owner + '/' + repo + '/pull/' + number;
+            connectSSE(owner, repo, number);
+        }
+
+        // ============================================================
+        //  Form submission
+        // ============================================================
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var prURL = input.value.trim();
+            if (!prURL) return;
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = '提交中...';
+
+            fetch('/api/review', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pr_url: prURL })
+            })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    if (data.error) {
+                        alert(data.error);
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = '开始审查';
+                        return;
+                    }
+                    var newURL = '/review?owner=' + encodeURIComponent(data.owner)
+                        + '&repo=' + encodeURIComponent(data.repo)
+                        + '&number=' + data.number;
+                    history.pushState({ owner: data.owner, repo: data.repo, number: data.number }, '', newURL);
+                    connectSSE(data.owner, data.repo, data.number);
+                })
+                .catch(function(err) {
+                    alert('请求失败: ' + err.message);
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = '开始审查';
+                });
+        });
+
+        window.addEventListener('popstate', function() {
+            var p = new URLSearchParams(window.location.search);
+            var o = p.get('owner'), r = p.get('repo'), n = p.get('number');
+            if (o && r && n) {
+                input.value = 'https://github.com/' + o + '/' + r + '/pull/' + n;
+                connectSSE(o, r, n);
+            } else {
+                disconnectSSE();
+                panel.style.display = 'none';
+            }
+        });
+
+        // ============================================================
+        //  SSE
+        // ============================================================
+        function connectSSE(owner, repo, number) {
+            disconnectSSE();
+
+            contentEl.textContent = '';
+            panel.style.display = '';
+            repoEl.textContent = owner + '/' + repo + '#' + number;
+            submitBtn.disabled = false;
+            submitBtn.textContent = '开始审查';
+            reportLink.style.display = 'none';
+            footerMsg.textContent = '';
+            cursorEl.style.display = '';
+
+            // 重置计时基准，等 EventStart 事件校正
+            taskStartMs = Date.now();
+            setStreamStatus('pending');
+            startTimer();
+
+            var url = '/api/review/' + encodeURIComponent(owner)
+                + '/' + encodeURIComponent(repo)
+                + '/' + number + '/stream';
+
+            currentES = new EventSource(url);
+
+            // ---- start 事件：拿到任务真实创建时间 ----
+            currentES.addEventListener('start', function(e) {
+                var data = JSON.parse(e.data);
+                if (data.started_at) {
+                    taskStartMs = data.started_at;
+                    // 立即刷新一次，避免下个 interval tick 之前显示错误值
+                    refreshTimer();
+                }
+            });
+
+            currentES.addEventListener('status', function(e) {
+                var data = JSON.parse(e.data);
+                setStreamStatus(data.status);
+            });
+
+            currentES.addEventListener('chunk', function(e) {
+                var data = JSON.parse(e.data);
+                contentEl.textContent += data.content;
+                autoScroll();
+            });
+
+            currentES.addEventListener('tool_call', function(e) {
+                var data = JSON.parse(e.data);
+                var label = data.content ? ('执行工具: ' + data.content) : '执行工具调用...';
+                contentEl.textContent += '\n[' + label + ']\n';
+                autoScroll();
+            });
+
+            currentES.addEventListener('done', function() {
+                setStreamStatus('completed');
+                stopTimer();
+                refreshTimer(); // 停留在最终时间
+                cursorEl.style.display = 'none';
+                footerMsg.textContent = '审查完成';
+                reportLink.style.display = '';
+                currentES.close();
+                currentES = null;
+            });
+
+            currentES.addEventListener('error', function() {
+                setStreamStatus('failed');
+                stopTimer();
+                cursorEl.style.display = 'none';
+                footerMsg.textContent = '连接中断';
+                currentES.close();
+                currentES = null;
+            });
+
+            currentES.onerror = function() {
+                if (currentES && currentES.readyState === EventSource.CONNECTING) {
+                    footerMsg.textContent = '连接中断，正在重连...';
+                }
+            };
+        }
+
+        function disconnectSSE() {
+            if (currentES) { currentES.close(); currentES = null; }
+            stopTimer();
+        }
+
+        // ============================================================
+        //  Timer
+        // ============================================================
+        function startTimer() {
+            stopTimer();
+            refreshTimer();
+            timerHandle = setInterval(refreshTimer, 1000);
+        }
+
+        function stopTimer() {
+            if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+        }
+
+        function refreshTimer() {
+            if (!taskStartMs) return;
+            var elapsed = Math.max(0, Math.floor((Date.now() - taskStartMs) / 1000));
+            var m = Math.floor(elapsed / 60);
+            var s = elapsed % 60;
+            timerEl.textContent = m + ':' + (s < 10 ? '0' : '') + s;
+        }
+
+        // ============================================================
+        //  Helpers
+        // ============================================================
+        function setStreamStatus(status) {
+            dot.className = 'stream-dot ' + status;
+            statusText.textContent = STATUS_LABELS[status] || status;
+            cursorEl.style.display = (status === 'completed' || status === 'failed') ? 'none' : '';
+        }
+
+        function autoScroll() {
+            var body = document.getElementById('stream-body');
+            body.scrollTop = body.scrollHeight;
+        }
+    })();
 </script>
 </body>
 </html>

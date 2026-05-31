@@ -3,40 +3,38 @@ package handler
 import (
 	"embed"
 	"html/template"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
 //go:embed templates/review.html
-var reviewPageHTML embed.FS
+var reviewHTML embed.FS
 
-var reviewTmpl = template.Must(template.ParseFS(reviewPageHTML, "templates/review.html"))
-
-// ReviewPageHandler 提供手动审查的 Web 表单页面
 type ReviewPageHandler struct {
 	tmpl *template.Template
 }
 
-func NewReviewPageHandler() *ReviewPageHandler {
-	return &ReviewPageHandler{tmpl: reviewTmpl}
+type pageData struct {
+	Error   string
+	Success string
+	Owner   string
+	Repo    string
+	Number  string
 }
 
-// ServePage 处理 GET /review —— 渲染表单页面
+func NewReviewPageHandler() *ReviewPageHandler {
+	tmpl := template.Must(template.ParseFS(reviewHTML, "templates/review.html"))
+	return &ReviewPageHandler{tmpl: tmpl}
+}
+
 func (h *ReviewPageHandler) ServePage(c *gin.Context) {
-	errorMsg := c.Query("error")
-	successMsg := c.Query("success")
-
-	data := struct {
-		Error   string
-		Success string
-	}{
-		Error:   errorMsg,
-		Success: successMsg,
+	data := pageData{
+		Error:   c.Query("error"),
+		Success: c.Query("success"),
+		Owner:   c.Query("owner"),
+		Repo:    c.Query("repo"),
+		Number:  c.Query("number"),
 	}
-
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	if err := h.tmpl.Execute(c.Writer, data); err != nil {
-		c.String(http.StatusInternalServerError, "Failed to render review page")
-	}
+	h.tmpl.Execute(c.Writer, data)
 }
