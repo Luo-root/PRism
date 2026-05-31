@@ -6,9 +6,9 @@
 
 **PRism** 是一个 AI 驱动的 GitHub Pull Request 代码审查助手。系统自动获取 PR 代码变更，通过多层级上下文采集与智能分析，辅助开发者发现潜在问题，生成可交互的 HTML 审查报告。
 
-> 🎬 **项目演示视频**: [待补充]
+> 🎬 **项目演示视频**: [bilibili.com/video/BV1xJVQ6tEQi/](演示视频)
 >
-> 🌐 **项目演示地址**: [待补充]
+> 🌐 **项目演示地址**: [https://prism.jiangnanstudio.top/](prism)
 
 ---
 
