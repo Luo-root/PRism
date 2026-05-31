@@ -149,7 +149,7 @@ func (h *ReportHandler) ServeReport(c *gin.Context) {
 // FindReportURL 查找指定仓库和 PR 编号的最新报告
 func (h *ReportHandler) FindReportURL(owner, repo string, prNumber int) string {
 	reports := h.scanReports()
-	targetRepo := owner + "/" + repo
+	targetRepo := strings.ReplaceAll(owner+"/"+repo, "/", "-")
 	targetPR := fmt.Sprintf("%d", prNumber)
 
 	for _, r := range reports {
