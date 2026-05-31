@@ -85,6 +85,11 @@ func (t *ReviewTask) emitEvent(evt Event) {
 func (t *ReviewTask) SetStatus(s Status) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
+	if t.Status == StatusCompleted || t.Status == StatusFailed {
+		return // 任务已终结，忽略后续状态更新
+	}
+
 	t.Status = s
 	t.emitEvent(Event{Type: EventStatus, Status: s})
 }
@@ -92,12 +97,22 @@ func (t *ReviewTask) SetStatus(s Status) {
 func (t *ReviewTask) AppendChunk(content string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
+	if t.Status == StatusCompleted || t.Status == StatusFailed {
+		return // 任务已终结，忽略后续内容追加
+	}
+
 	t.emitEvent(Event{Type: EventChunk, Content: content})
 }
 
 func (t *ReviewTask) EmitToolCall(name string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
+	if t.Status == StatusCompleted || t.Status == StatusFailed {
+		return // 任务已终结，忽略后续工具调用
+	}
+
 	t.emitEvent(Event{Type: EventToolCall, Content: name})
 }
 
@@ -131,21 +146,26 @@ func (t *ReviewTask) Complete() {
 
 func (t *ReviewTask) Subscribe() (<-chan Event, func()) {
 	t.mu.Lock()
-	defer t.mu.Unlock()
 
-	bufSize := len(t.events) + 256
+	// 快速快照：在锁内复制事件切片，减少持锁时间
+	snapshot := make([]Event, len(t.events))
+	copy(snapshot, t.events)
+
+	bufSize := len(snapshot) + 256
 	ch := make(chan Event, bufSize)
 	t.subscribers = append(t.subscribers, ch)
+	createdAt := t.CreatedAt
 
-	// 发送 start 事件，携带任务的真实创建时间
+	t.mu.Unlock() // 释放锁，允许其他 goroutine 继续写入或更新状态
+
+	// 不持锁重放历史事件
 	ch <- Event{
 		Type:      EventStart,
-		StartedAt: t.CreatedAt.UnixMilli(),
+		StartedAt: createdAt.UnixMilli(),
 		Time:      time.Now(),
 	}
 
-	// 回放已有事件
-	for _, evt := range t.events {
+	for _, evt := range snapshot {
 		ch <- evt
 	}
 
@@ -170,6 +190,23 @@ func (t *ReviewTask) IsDone() bool {
 	default:
 		return false
 	}
+}
+
+// CompletedAt 安全获取任务完成时间
+func (t *ReviewTask) CompletedAt() time.Time {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.completedAt
+}
+
+// CloseAllSubscribers 关闭所有订阅者并清理切片，供 TaskManager 调用
+func (t *ReviewTask) CloseAllSubscribers() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, ch := range t.subscribers {
+		close(ch)
+	}
+	t.subscribers = nil
 }
 
 // ============================================================================
@@ -221,26 +258,16 @@ func (m *TaskManager) Get(owner, repo string, number int) *ReviewTask {
 	return m.tasks[key]
 }
 
-// CleanupBefore 清理指定时间之前完成的任务，防止内存泄漏
+// CleanupBefore 清理指定时间之前完成的任务
 func (m *TaskManager) CleanupBefore(cutoff time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	for key, task := range m.tasks {
-		task.mu.RLock()
-		isDone := task.Status == StatusCompleted || task.Status == StatusFailed
-		doneAt := task.completedAt
-		task.mu.RUnlock()
-
-		if isDone && !doneAt.IsZero() && doneAt.Before(cutoff) {
-			// 确保清理残留订阅者
-			task.mu.Lock()
-			for _, ch := range task.subscribers {
-				close(ch)
-			}
-			task.subscribers = nil
-			task.mu.Unlock()
-
+		// 使用封装的方法安全判断
+		if task.IsDone() && !task.CompletedAt().IsZero() && task.CompletedAt().Before(cutoff) {
+			// 调用任务自身的清理方法，避免跨层级加锁
+			task.CloseAllSubscribers()
 			delete(m.tasks, key)
 		}
 	}
