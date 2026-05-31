@@ -106,19 +106,34 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 		log.Printf("[Worker] 正在处理 PR #%d 的审查任务 %s/%s (%s)",
 			key.Number, key.Owner, key.Repo, key.URL)
 
-		// ---- Look up streaming task (nil for webhook-triggered reviews) ----
+		// Look up streaming task (nil for webhook-triggered reviews)
 		reviewTask := taskMgr.Get(key.Owner, key.Repo, key.Number)
+
+		// Helper closures: safely operate on the streaming task, handling nil checks internally
+		setTaskStatus := func(s task.Status) {
+			if reviewTask != nil {
+				reviewTask.SetStatus(s)
+			}
+		}
+		failTask := func(err error) {
+			if reviewTask != nil {
+				reviewTask.Fail(err)
+			}
+		}
+		completeTask := func() {
+			if reviewTask != nil {
+				reviewTask.Complete()
+			}
+		}
 
 		w, err := worker.GetWorker()
 		if err != nil {
 			log.Printf("获取 Worker 失败: %v", err)
-			if reviewTask != nil {
-				reviewTask.Fail(err)
-			}
+			failTask(err)
 			continue
 		}
 
-		// ---- Create review record ----
+		// Create review record
 		record := &store.ReviewRecord{
 			Owner:  key.Owner,
 			Repo:   key.Repo,
@@ -128,9 +143,7 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 		}
 		if err := w.ReviewStore.CreateRecord(record); err != nil {
 			log.Printf("创建审查记录失败: %v", err)
-			if reviewTask != nil {
-				reviewTask.Fail(err)
-			}
+			failTask(err)
 			continue
 		}
 		if err := w.ReviewStore.UpdateStatus(record.ID, store.ReviewStatusRunning, ""); err != nil {
@@ -139,10 +152,8 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 
 		startTime := time.Now()
 
-		// ---- L0: Fetch PR context ----
-		if reviewTask != nil {
-			reviewTask.SetStatus(task.StatusFetching)
-		}
+		// L0: Fetch PR context
+		setTaskStatus(task.StatusFetching)
 		log.Printf("[Fetcher] 正在预取 PR #%d 的上下文...", key.Number)
 		prCtx, fetchErr := prFetcher.Fetch(ctx, key.Owner, key.Repo, key.Number)
 
@@ -152,9 +163,7 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 		if fetchErr != nil {
 			// Fallback: simplified prompt
 			log.Printf("[Fetcher] 预取失败: %v，使用精简 prompt", fetchErr)
-			if reviewTask != nil {
-				reviewTask.SetStatus(task.StatusRunning)
-			}
+			setTaskStatus(task.StatusRunning)
 			record.RequestPrompt = key.ToPrompt()
 			result, reviewErr = streamOrSend(ctx, w.Agent, key.ToPrompt(), reviewTask)
 
@@ -162,9 +171,7 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 			// Large PR: batched review
 			log.Printf("[Worker] PR #%d 触发分批审查 (%d 文件, +%d -%d)",
 				key.Number, len(prCtx.ChangedFiles), prCtx.TotalAdded, prCtx.TotalDeleted)
-			if reviewTask != nil {
-				reviewTask.SetStatus(task.StatusBatching)
-			}
+			setTaskStatus(task.StatusBatching)
 
 			batchResults := worker.ExecuteBatches(ctx, cfg, prCtx, key.Owner, key.Repo, key.Number)
 
@@ -182,17 +189,13 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 			if allFailed {
 				log.Printf("[Worker] 所有批次均失败，降级到单 Agent 全量审查")
 				record.RequestPrompt = prCtx.ToPrompt(key.Owner, key.Repo, key.Number, key.URL)
-				if reviewTask != nil {
-					reviewTask.SetStatus(task.StatusRunning)
-				}
+				setTaskStatus(task.StatusRunning)
 				result, reviewErr = streamOrSend(ctx, w.Agent, record.RequestPrompt, reviewTask)
 			} else {
 				mergePrompt := fetcher.BuildMergePrompt(prCtx, batchResults,
 					key.Owner, key.Repo, key.Number, key.URL)
 				record.RequestPrompt = mergePrompt
-				if reviewTask != nil {
-					reviewTask.SetStatus(task.StatusRunning)
-				}
+				setTaskStatus(task.StatusRunning)
 				result, reviewErr = streamOrSend(ctx, w.Agent, mergePrompt, reviewTask)
 			}
 
@@ -202,23 +205,19 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 				key.Number, len(prCtx.ChangedFiles))
 			prompt := prCtx.ToPrompt(key.Owner, key.Repo, key.Number, key.URL)
 			record.RequestPrompt = prompt
-			if reviewTask != nil {
-				reviewTask.SetStatus(task.StatusRunning)
-			}
+			setTaskStatus(task.StatusRunning)
 			result, reviewErr = streamOrSend(ctx, w.Agent, prompt, reviewTask)
 		}
 
 		duration := time.Since(startTime).Seconds()
 
-		// ---- Handle result ----
+		// Handle result
 		if reviewErr != nil {
 			log.Printf("审查失败 PR #%d: %v", key.Number, reviewErr)
 			if updateErr := w.ReviewStore.UpdateStatus(record.ID, store.ReviewStatusFailed, reviewErr.Error()); updateErr != nil {
 				log.Printf("更新失败状态出错: %v", updateErr)
 			}
-			if reviewTask != nil {
-				reviewTask.Fail(reviewErr)
-			}
+			failTask(reviewErr)
 			feishuNotifier.SendToAll(fmt.Sprintf(
 				"❌ PR #%d 审查失败\n仓库: %s/%s\n链接: %s\n错误: %v",
 				key.Number, key.Owner, key.Repo, key.URL, reviewErr))
@@ -227,19 +226,15 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 
 		if err := w.ReviewStore.CompleteRecord(record.ID, result.Content, int64(duration), "mimo-v2.5-pro"); err != nil {
 			log.Printf("保存审查结果失败: %v", err)
-			if reviewTask != nil {
-				reviewTask.Fail(err)
-			}
+			failTask(err)
 			continue
 		}
 
 		log.Printf("✓ PR #%d 审查完成，耗时 %.2f 秒", key.Number, duration)
 
-		if reviewTask != nil {
-			reviewTask.Complete()
-		}
+		completeTask()
 
-		// ---- Report link ----
+		// Report link
 		reportLink := reportH.FindReportFullURL(key.Owner, key.Repo, key.Number, hostPort, scheme)
 		reportSection := ""
 		if reportLink != "" {
@@ -258,12 +253,15 @@ func startReviewWorker(ctx context.Context, cfg *config.Config, queue chan webho
 //  Streaming helper
 // ============================================================================
 
-// streamOrSend dispatches to Agent.SendStream (with live SSE streaming) when a
-// ReviewTask is present, or falls back to Agent.Send for webhook-triggered reviews.
-func streamOrSend(ctx context.Context, agent interface {
+// StreamSender 定义 Agent 发送消息的接口，支持同步和流式发送
+type StreamSender interface {
 	Send(context.Context, string) (*schema.Message, error)
 	SendStream(context.Context, string, func(*schema.Message, bool) bool) (*schema.Message, error)
-}, prompt string, rt *task.ReviewTask) (*schema.Message, error) {
+}
+
+// streamOrSend dispatches to Agent.SendStream (with live SSE streaming) when a
+// ReviewTask is present, or falls back to Agent.Send for webhook-triggered reviews.
+func streamOrSend(ctx context.Context, agent StreamSender, prompt string, rt *task.ReviewTask) (*schema.Message, error) {
 
 	if rt == nil {
 		return agent.Send(ctx, prompt)

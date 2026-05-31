@@ -3,6 +3,7 @@ package handler
 import (
 	"embed"
 	"html/template"
+	"log"
 
 	"github.com/gin-gonic/gin"
 )
@@ -36,5 +37,7 @@ func (h *ReviewPageHandler) ServePage(c *gin.Context) {
 		Number:  c.Query("number"),
 	}
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	h.tmpl.Execute(c.Writer, data)
+	if err := h.tmpl.Execute(c.Writer, data); err != nil {
+		log.Printf("执行审查页面模板失败: %v", err)
+	}
 }

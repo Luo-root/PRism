@@ -117,19 +117,18 @@ func (h *ManualReviewHandler) HandleSSE(c *gin.Context) {
 		return
 	}
 
+	// 先检查任务是否存在，不存在则直接返回标准 HTTP 错误
+	reviewTask := h.taskManager.Get(owner, repo, number)
+	if reviewTask == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "审查任务不存在或已过期，请重新提交"})
+		return
+	}
+
+	// 确认任务存在后，再设置 SSE 响应头
 	c.Header("Content-Type", "text/event-stream")
 	c.Header("Cache-Control", "no-cache")
 	c.Header("Connection", "keep-alive")
 	c.Header("X-Accel-Buffering", "no")
-
-	reviewTask := h.taskManager.Get(owner, repo, number)
-	if reviewTask == nil {
-		evt := task.Event{Type: task.EventError, Content: "审查任务不存在或已过期，请重新提交"}
-		data, _ := json.Marshal(evt)
-		fmt.Fprintf(c.Writer, "event: error\ndata: %s\n\n", data)
-		c.Writer.Flush()
-		return
-	}
 
 	c.Writer.Flush()
 
