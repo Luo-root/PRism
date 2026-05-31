@@ -24,6 +24,7 @@ const (
 type EventType string
 
 const (
+	EventStart    EventType = "start"
 	EventStatus   EventType = "status"
 	EventChunk    EventType = "chunk"
 	EventToolCall EventType = "tool_call"
@@ -32,10 +33,11 @@ const (
 )
 
 type Event struct {
-	Type    EventType `json:"type"`
-	Content string    `json:"content,omitempty"`
-	Status  Status    `json:"status,omitempty"`
-	Time    time.Time `json:"time"`
+	Type      EventType `json:"type"`
+	Content   string    `json:"content,omitempty"`
+	Status    Status    `json:"status,omitempty"`
+	StartedAt int64     `json:"started_at,omitempty"` // unix millis, only on EventStart
+	Time      time.Time `json:"time"`
 }
 
 // ============================================================================
@@ -49,31 +51,33 @@ type ReviewTask struct {
 	Repo        string
 	Number      int
 	Status      Status
+	CreatedAt   time.Time
+	completedAt time.Time
 	events      []Event
 	Done        chan struct{}
 	subscribers []chan Event
 }
 
 func newReviewTask(id, prURL, repo string, number int) *ReviewTask {
+	now := time.Now()
 	return &ReviewTask{
-		ID:     id,
-		PRURL:  prURL,
-		Repo:   repo,
-		Number: number,
-		Status: StatusPending,
-		Done:   make(chan struct{}),
+		ID:        id,
+		PRURL:     prURL,
+		Repo:      repo,
+		Number:    number,
+		Status:    StatusPending,
+		CreatedAt: now,
+		Done:      make(chan struct{}),
 	}
 }
 
-// emitEvent appends an event and broadcasts to all subscribers.
-// Caller MUST hold t.mu (write lock).
 func (t *ReviewTask) emitEvent(evt Event) {
 	evt.Time = time.Now()
 	t.events = append(t.events, evt)
 	for _, ch := range t.subscribers {
 		select {
 		case ch <- evt:
-		default: // subscriber too slow, skip
+		default:
 		}
 	}
 }
@@ -100,7 +104,13 @@ func (t *ReviewTask) EmitToolCall(name string) {
 func (t *ReviewTask) Fail(err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
+	if t.Status == StatusCompleted || t.Status == StatusFailed {
+		return
+	}
+
 	t.Status = StatusFailed
+	t.completedAt = time.Now() // 记录完成时间
 	t.emitEvent(Event{Type: EventError, Content: err.Error()})
 	close(t.Done)
 }
@@ -108,14 +118,17 @@ func (t *ReviewTask) Fail(err error) {
 func (t *ReviewTask) Complete() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
+	if t.Status == StatusCompleted || t.Status == StatusFailed {
+		return
+	}
+
 	t.Status = StatusCompleted
+	t.completedAt = time.Now() // 记录完成时间
 	t.emitEvent(Event{Type: EventDone})
 	close(t.Done)
 }
 
-// Subscribe returns a channel that receives all future events.
-// Existing events are replayed into the channel immediately.
-// The returned func MUST be called to unsubscribe and avoid leaks.
 func (t *ReviewTask) Subscribe() (<-chan Event, func()) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -124,7 +137,14 @@ func (t *ReviewTask) Subscribe() (<-chan Event, func()) {
 	ch := make(chan Event, bufSize)
 	t.subscribers = append(t.subscribers, ch)
 
-	// Replay all existing events
+	// 发送 start 事件，携带任务的真实创建时间
+	ch <- Event{
+		Type:      EventStart,
+		StartedAt: t.CreatedAt.UnixMilli(),
+		Time:      time.Now(),
+	}
+
+	// 回放已有事件
 	for _, evt := range t.events {
 		ch <- evt
 	}
@@ -165,20 +185,28 @@ func NewTaskManager() *TaskManager {
 	return &TaskManager{tasks: make(map[string]*ReviewTask)}
 }
 
-// Key builds the canonical task key from PR identifiers.
 func Key(owner, repo string, number int) string {
 	return fmt.Sprintf("%s/%s/%d", owner, repo, number)
 }
 
-// GetOrCreate retrieves an existing running task or creates a new one.
-// Returns (task, true) if newly created, (existingTask, false) if already running.
 func (m *TaskManager) GetOrCreate(owner, repo string, number int, prURL string) (*ReviewTask, bool) {
 	key := Key(owner, repo, number)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if existing, ok := m.tasks[key]; ok && !existing.IsDone() {
+	existing, exists := m.tasks[key]
+	if exists && !existing.IsDone() {
 		return existing, false
+	}
+
+	// 覆盖前清理旧任务的订阅者，防止 Channel 和 Goroutine 泄漏
+	if exists {
+		existing.mu.Lock()
+		for _, ch := range existing.subscribers {
+			close(ch)
+		}
+		existing.subscribers = nil
+		existing.mu.Unlock()
 	}
 
 	task := newReviewTask(key, prURL, fmt.Sprintf("%s/%s", owner, repo), number)
@@ -186,10 +214,39 @@ func (m *TaskManager) GetOrCreate(owner, repo string, number int, prURL string) 
 	return task, true
 }
 
-// Get retrieves a task by PR identifiers, or nil if not found.
 func (m *TaskManager) Get(owner, repo string, number int) *ReviewTask {
 	key := Key(owner, repo, number)
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.tasks[key]
+}
+
+// CleanupBefore 清理指定时间之前完成的任务，防止内存泄漏
+func (m *TaskManager) CleanupBefore(cutoff time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for key, task := range m.tasks {
+		task.mu.RLock()
+		isDone := task.Status == StatusCompleted || task.Status == StatusFailed
+		doneAt := task.completedAt
+		task.mu.RUnlock()
+
+		if isDone && !doneAt.IsZero() && doneAt.Before(cutoff) {
+			// 确保清理残留订阅者
+			task.mu.Lock()
+			for _, ch := range task.subscribers {
+				close(ch)
+			}
+			task.subscribers = nil
+			task.mu.Unlock()
+
+			delete(m.tasks, key)
+		}
+	}
+}
+
+// CleanupCompleted 清理所有已完成的任务
+func (m *TaskManager) CleanupCompleted() {
+	m.CleanupBefore(time.Now())
 }
