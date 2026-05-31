@@ -126,15 +126,8 @@ func GeneratePRReviewPage(args map[string]any) (*GenerateResult, error) {
 		return nil, fmt.Errorf("missing or invalid required field: author")
 	}
 
-	if v, ok := args["timestamp"].(string); ok {
-		ts, err := time.Parse("2006-01-02 15:04:05", v)
-		if err != nil {
-			return nil, fmt.Errorf("invalid timestamp format, expected YYYY-MM-DD HH:mm:ss: %w", err)
-		}
-		data.Timestamp = ts
-	} else {
-		data.Timestamp = time.Now()
-	}
+	// 时间戳始终使用服务器当前时间，不依赖 AI 传入
+	data.Timestamp = time.Now()
 
 	// --- 解析变更总结（可选） ---
 	if summaryRaw, ok := args["summary"]; ok && summaryRaw != nil {
@@ -312,7 +305,7 @@ func toBool(v any) bool {
 // generatePRReviewParams 参数 Schema（发给模型用）
 var generatePRReviewParams = map[string]any{
 	"type":     "object",
-	"required": []string{"repo_name", "pr_number", "pr_title", "pr_link", "author", "timestamp"},
+	"required": []string{"repo_name", "pr_number", "pr_title", "pr_link", "author"},
 	"properties": map[string]any{
 		"repo_name": map[string]any{
 			"type":        "string",
@@ -333,10 +326,6 @@ var generatePRReviewParams = map[string]any{
 		"author": map[string]any{
 			"type":        "string",
 			"description": "PR 作者",
-		},
-		"timestamp": map[string]any{
-			"type":        "string",
-			"description": "审查时间，格式 YYYY-MM-DD HH:mm:ss",
 		},
 		"summary": map[string]any{
 			"type":        "object",
