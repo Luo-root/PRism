@@ -35,6 +35,39 @@
             padding: 48px 24px;
         }
 
+        /* ---- Nav Bar ---- */
+
+        .nav-bar {
+            margin-bottom: 32px;
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .nav-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-tertiary);
+            text-decoration: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .nav-btn:hover {
+            color: var(--text);
+            background: var(--surface);
+            border-color: var(--border);
+        }
+
         /* ---- Header ---- */
 
         .header {
@@ -206,6 +239,64 @@
             color: var(--accent);
         }
 
+        /* ---- Pagination ---- */
+
+        .pagination {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 32px;
+        }
+
+        .pagination a,
+        .pagination span {
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            width: 36px;
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            text-decoration: none;
+            transition: all 0.15s ease;
+        }
+
+        .pagination a {
+            color: var(--text-secondary);
+            background: var(--surface);
+            border: 1px solid var(--border);
+        }
+
+        .pagination a:hover {
+            color: var(--text);
+            border-color: var(--text-tertiary);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+
+        .pagination .current {
+            color: #fff;
+            background: var(--accent);
+            border: 1px solid var(--accent);
+        }
+
+        .pagination .disabled {
+            color: var(--text-tertiary);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            pointer-events: none;
+        }
+
+        .pagination .ellipsis {
+            width: 24px;
+            border: none;
+            background: transparent;
+            color: var(--text-tertiary);
+            pointer-events: none;
+        }
+
         /* ---- Empty State ---- */
 
         .empty {
@@ -264,12 +355,6 @@
         .report-card:nth-child(3)  { animation-delay: 0.09s; }
         .report-card:nth-child(4)  { animation-delay: 0.12s; }
         .report-card:nth-child(5)  { animation-delay: 0.15s; }
-        .report-card:nth-child(6)  { animation-delay: 0.18s; }
-        .report-card:nth-child(7)  { animation-delay: 0.21s; }
-        .report-card:nth-child(8)  { animation-delay: 0.24s; }
-        .report-card:nth-child(9)  { animation-delay: 0.27s; }
-        .report-card:nth-child(10) { animation-delay: 0.30s; }
-        .report-card:nth-child(n+11) { animation-delay: 0.33s; }
 
         @keyframes fadeUp {
             from {
@@ -292,11 +377,25 @@
             .report-card { padding: 14px 18px; }
             .report-time { font-size: 12px; }
             .footer { flex-direction: column; gap: 8px; text-align: center; }
+            .pagination { gap: 4px; }
+            .pagination a, .pagination span { width: 32px; height: 32px; font-size: 12px; }
         }
     </style>
 </head>
 <body>
 <div class="page">
+
+    <!-- Nav Bar -->
+    <nav class="nav-bar">
+        <div class="nav-actions">
+            <a href="/review" class="nav-btn">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                    <path d="M10 12L6 8L10 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>New Review</span>
+            </a>
+        </div>
+    </nav>
 
     <!-- Header -->
     <header class="header">
@@ -312,6 +411,11 @@
                 <span class="stat-value">{{.TotalCount}}</span>
                 <span class="stat-label">Total Reports</span>
             </div>
+            {{if gt .TotalPages 1}}
+            <div class="stat-item">
+                <span class="stat-label">Page {{.CurrentPage}} / {{.TotalPages}}</span>
+            </div>
+            {{end}}
         </div>
         <a href="/reports" class="btn-refresh">Refresh</a>
     </div>
@@ -340,6 +444,50 @@
         </a>
         {{end}}
     </div>
+
+    <!-- Pagination -->
+    {{if gt .TotalPages 1}}
+    <nav class="pagination">
+        {{if gt .CurrentPage 1}}
+        <a href="/reports?page={{dec .CurrentPage}}" title="Previous">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                <path d="M10 12L6 8L10 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </a>
+        {{else}}
+        <span class="disabled">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                    <path d="M10 12L6 8L10 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </span>
+        {{end}}
+
+        {{range .PageNumbers}}
+        {{if eq . 0}}
+        <span class="ellipsis">...</span>
+        {{else if eq . $.CurrentPage}}
+        <span class="current">{{.}}</span>
+        {{else}}
+        <a href="/reports?page={{.}}">{{.}}</a>
+        {{end}}
+        {{end}}
+
+        {{if lt .CurrentPage .TotalPages}}
+        <a href="/reports?page={{inc .CurrentPage}}" title="Next">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </a>
+        {{else}}
+        <span class="disabled">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                    <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </span>
+        {{end}}
+    </nav>
+    {{end}}
+
     {{end}}
 
     <!-- Footer -->
