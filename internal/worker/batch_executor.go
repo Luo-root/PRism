@@ -3,6 +3,8 @@ package worker
 import (
 	"context"
 	"fmt"
+	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,6 +19,9 @@ import (
 
 // MaxBatchConcurrency 最大并发批次数
 const MaxBatchConcurrency = 3
+
+// MaxBatchRetries 批次审查最大重试次数
+const MaxBatchRetries = 2
 
 // batchSystemPrompt 批次 Agent 的系统提示词（无工具，纯审查输出）
 const batchSystemPrompt = `你是一位资深代码审查专家。你的任务是对给定的代码变更进行精确审查。
@@ -79,9 +84,24 @@ func ExecuteBatches(ctx context.Context, cfg *config.Config,
 			defer func() { <-sem }()
 
 			prompt := fetcher.BuildBatchPrompt(prCtx, files, owner, repo, number, idx+1, len(batches))
-
 			batchAgent := createBatchAgent(cfg)
-			resp, err := batchAgent.Send(ctx, prompt)
+
+			var resp *schema.Message
+			var err error
+			// 简单的重试逻辑
+			for attempts := 0; attempts < MaxBatchRetries; attempts++ {
+				resp, err = batchAgent.Send(ctx, prompt)
+				if err == nil {
+					break
+				}
+				// 如果是 429 错误，等待后重试
+				if strings.Contains(err.Error(), "429") {
+					log.Printf("[Batch %d] 触发限流，等待 5s 后重试...", idx+1)
+					time.Sleep(5 * time.Second)
+				} else {
+					break
+				}
+			}
 
 			names := make([]string, len(files))
 			for j, f := range files {
