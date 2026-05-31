@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/luo-root/prism/internal/task"
@@ -137,9 +138,16 @@ func (h *ManualReviewHandler) HandleSSE(c *gin.Context) {
 
 	enc := json.NewEncoder(c.Writer)
 
+	// 添加超时计时器，防止僵尸连接
+	timeout := time.After(30 * time.Minute)
+
 	for {
 		select {
 		case <-c.Request.Context().Done():
+			return
+		case <-timeout:
+			fmt.Fprintf(c.Writer, "event: timeout\ndata: {\"message\":\"连接超时\"}\n\n")
+			c.Writer.Flush()
 			return
 		case evt, ok := <-events:
 			if !ok {

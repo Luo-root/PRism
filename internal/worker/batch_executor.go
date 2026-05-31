@@ -88,16 +88,29 @@ func ExecuteBatches(ctx context.Context, cfg *config.Config,
 
 			var resp *schema.Message
 			var err error
+
+			out := fetcher.BatchOutput{BatchIndex: idx, FileNames: make([]string, len(files))}
+			for j, f := range files {
+				out.FileNames[j] = f.Filename
+			}
+
 			// 简单的重试逻辑
 			for attempts := 0; attempts < MaxBatchRetries; attempts++ {
 				resp, err = batchAgent.Send(ctx, prompt)
 				if err == nil {
 					break
 				}
-				// 如果是 429 错误，等待后重试
-				if strings.Contains(err.Error(), "429") {
+				// 如果是限流错误，等待后重试
+				if isRateLimitError(err) {
 					log.Printf("[Batch %d] 触发限流，等待 5s 后重试...", idx+1)
-					time.Sleep(5 * time.Second)
+					select {
+					case <-time.After(5 * time.Second):
+						// 等待结束，继续重试
+					case <-ctx.Done():
+						out.Err = ctx.Err()
+						results[idx] = out
+						return
+					}
 				} else {
 					break
 				}
@@ -108,7 +121,6 @@ func ExecuteBatches(ctx context.Context, cfg *config.Config,
 				names[j] = f.Filename
 			}
 
-			out := fetcher.BatchOutput{BatchIndex: idx, FileNames: names}
 			if err != nil {
 				out.Err = err
 			} else if resp != nil {
@@ -122,4 +134,15 @@ func ExecuteBatches(ctx context.Context, cfg *config.Config,
 
 	wg.Wait()
 	return results
+}
+
+// isRateLimitError 检查错误是否为限流错误
+func isRateLimitError(err error) bool {
+	errMsg := err.Error()
+	// 匹配多种常见的限流错误关键词
+	return strings.Contains(errMsg, "429") ||
+		strings.Contains(errMsg, "rate_limit") ||
+		strings.Contains(errMsg, "rate limit") ||
+		strings.Contains(errMsg, "too many requests") ||
+		strings.Contains(errMsg, "limitation")
 }
