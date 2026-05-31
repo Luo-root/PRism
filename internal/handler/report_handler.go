@@ -120,6 +120,7 @@ func (h *ReportHandler) ListReports(c *gin.Context) {
 func (h *ReportHandler) ServeReport(c *gin.Context) {
 	filename := c.Param("filename")
 
+	// 安全校验：防止路径穿越
 	if strings.Contains(filename, "..") || strings.ContainsAny(filename, `/\`) {
 		c.String(http.StatusBadRequest, "Invalid filename")
 		return
@@ -132,6 +133,7 @@ func (h *ReportHandler) ServeReport(c *gin.Context) {
 	filePath := filepath.Join(h.outputDir, filename)
 	absPath, _ := filepath.Abs(filePath)
 	absDir, _ := filepath.Abs(h.outputDir)
+	// 二次校验：解析后的绝对路径必须在 outputDir 内
 	if !strings.HasPrefix(absPath, absDir+string(os.PathSeparator)) {
 		c.String(http.StatusForbidden, "Access denied")
 		return
@@ -222,6 +224,12 @@ func (h *ReportHandler) scanReports() []ReportItem {
 }
 
 func parseReportFileName(filename string) (repo, prNum, ts string, ok bool) {
+	// parseReportFileName 从文件名解析仓库名、PR 编号、时间戳
+	// 文件名格式：pr-review-{sanitized_repo}-{prNumber}_{yyyyMMdd_HHmmss}.html
+	//
+	// 其中 sanitized_repo 是把原始 repo 的 / 全部替换为 -
+	// 解析策略：从右向左——最后一段是时间戳（含 _，固定 15 字符），
+	//          倒数第二段是纯数字 PR 编号，其余段拼回即为仓库名
 	name := strings.TrimSuffix(filename, ".html")
 	name = strings.TrimPrefix(name, "pr-review-")
 
@@ -253,13 +261,9 @@ func parseTimeField(raw string) time.Time {
 	}
 	// raw = "20250601_143000" → "20250601143000"
 	clean := raw[:8] + raw[9:]
-	t, err := time.Parse("200601021504", clean[:12]) // 只取到分钟，秒精度足够排序
+	t, err := time.Parse("20060102150405", clean)
 	if err != nil {
-		// 降级：尝试完整解析
-		t, err = time.Parse("20060102150405", clean)
-		if err != nil {
-			return time.Time{}
-		}
+		return time.Time{}
 	}
 	return t
 }
