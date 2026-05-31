@@ -138,8 +138,13 @@ func ExecuteBatches(ctx context.Context, cfg *config.Config,
 
 // isRateLimitError 检查错误是否为限流错误
 func isRateLimitError(err error) bool {
+	// 优先检查类型化错误
+	type httpStatusError interface{ StatusCode() int }
+	if he, ok := err.(httpStatusError); ok && he.StatusCode() == 429 {
+		return true
+	}
+	// 回退到关键词匹配
 	errMsg := err.Error()
-	// 匹配多种常见的限流错误关键词
 	return strings.Contains(errMsg, "429") ||
 		strings.Contains(errMsg, "rate_limit") ||
 		strings.Contains(errMsg, "rate limit") ||
