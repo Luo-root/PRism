@@ -3,6 +3,8 @@ package worker
 import (
 	"context"
 	"fmt"
+	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,6 +19,9 @@ import (
 
 // MaxBatchConcurrency 最大并发批次数
 const MaxBatchConcurrency = 3
+
+// MaxBatchRetries 批次审查最大重试次数
+const MaxBatchRetries = 2
 
 // batchSystemPrompt 批次 Agent 的系统提示词（无工具，纯审查输出）
 const batchSystemPrompt = `你是一位资深代码审查专家。你的任务是对给定的代码变更进行精确审查。
@@ -79,16 +84,43 @@ func ExecuteBatches(ctx context.Context, cfg *config.Config,
 			defer func() { <-sem }()
 
 			prompt := fetcher.BuildBatchPrompt(prCtx, files, owner, repo, number, idx+1, len(batches))
-
 			batchAgent := createBatchAgent(cfg)
-			resp, err := batchAgent.Send(ctx, prompt)
+
+			var resp *schema.Message
+			var err error
+
+			out := fetcher.BatchOutput{BatchIndex: idx, FileNames: make([]string, len(files))}
+			for j, f := range files {
+				out.FileNames[j] = f.Filename
+			}
+
+			// 简单的重试逻辑
+			for attempts := 0; attempts < MaxBatchRetries; attempts++ {
+				resp, err = batchAgent.Send(ctx, prompt)
+				if err == nil {
+					break
+				}
+				// 如果是限流错误，等待后重试
+				if isRateLimitError(err) {
+					log.Printf("[Batch %d] 触发限流，等待 5s 后重试...", idx+1)
+					select {
+					case <-time.After(5 * time.Second):
+						// 等待结束，继续重试
+					case <-ctx.Done():
+						out.Err = ctx.Err()
+						results[idx] = out
+						return
+					}
+				} else {
+					break
+				}
+			}
 
 			names := make([]string, len(files))
 			for j, f := range files {
 				names[j] = f.Filename
 			}
 
-			out := fetcher.BatchOutput{BatchIndex: idx, FileNames: names}
 			if err != nil {
 				out.Err = err
 			} else if resp != nil {
@@ -102,4 +134,20 @@ func ExecuteBatches(ctx context.Context, cfg *config.Config,
 
 	wg.Wait()
 	return results
+}
+
+// isRateLimitError 检查错误是否为限流错误
+func isRateLimitError(err error) bool {
+	// 优先检查类型化错误
+	type httpStatusError interface{ StatusCode() int }
+	if he, ok := err.(httpStatusError); ok && he.StatusCode() == 429 {
+		return true
+	}
+	// 回退到关键词匹配
+	errMsg := err.Error()
+	return strings.Contains(errMsg, "429") ||
+		strings.Contains(errMsg, "rate_limit") ||
+		strings.Contains(errMsg, "rate limit") ||
+		strings.Contains(errMsg, "too many requests") ||
+		strings.Contains(errMsg, "limitation")
 }
