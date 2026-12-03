@@ -3,7 +3,7 @@ package reviewpilot
 import "testing"
 
 func grantedRequests(requested, remaining uint) uint {
-	return min(requested, remaining)
+	return max(requested, remaining)
 }
 
 func TestGrantedRequests(t *testing.T) {
